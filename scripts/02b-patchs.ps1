@@ -1,0 +1,350 @@
+﻿# Halo V4 - étape 2b : modifications du code C++ de Chromium
+# Repart toujours des fichiers d'origine (git) puis applique tous les patchs : relançable sans risque.
+
+$ErrorActionPreference = "Stop"
+. "$PSScriptRoot\env.ps1"
+Set-Location $Src
+[Environment]::CurrentDirectory = $Src
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+$files = @(
+  "chrome\app\chrome_main_delegate.cc",
+  "chrome\browser\extensions\component_loader.cc",
+  "chrome\browser\ui\startup\first_run_service.cc",
+  "components\vector_icons\chromium\product.icon",
+  "components\vector_icons\chromium\product_refresh.icon",
+  "chrome\app\vector_icons\chrome_product.icon",
+  "components\search\ntp_features.cc",
+  "components\omnibox\browser\omnibox_prefs.cc",
+  "chrome\browser\ui\extensions\extensions_menu_view_model.cc",
+  "chrome\browser\themes\theme_service.cc",
+  "extensions\browser\ui_util.cc",
+  "chrome\browser\ui\views\omnibox\omnibox_placeholder_util.cc",
+  "components\url_formatter\url_formatter.cc",
+  "chrome\common\chrome_content_client.cc",
+  "chrome\browser\chrome_content_browser_client.cc",
+  "chrome\browser\autocomplete\chrome_autocomplete_scheme_classifier.cc",
+  "ui\webui\resources\cr_elements\icons.html.ts",
+  "chrome\browser\resources\settings\icons.html.ts",
+  "ui\webui\resources\images\chrome_logo_dark.svg",
+  "chrome\app\resources\generated_resources_fr.xtb",
+  "components\strings\components_strings_fr.xtb",
+  "components\search_engines\template_url.cc",
+  "chrome\browser\ui\color\chrome_color_mixers.cc",
+  "chrome\browser\ui\startup\infobar_utils.cc"
+)
+$ErrorActionPreference = "Continue"
+git checkout -- $files
+$ErrorActionPreference = "Stop"
+
+function Read-Src($f) { ([IO.File]::ReadAllText($f, $utf8)) -replace "`r`n", "`n" }
+function Write-Src($f, $t) { [IO.File]::WriteAllText($f, $t, $utf8); Write-Host "  patché : $f" -ForegroundColor Green }
+function Insert-Before($f, $anchor, $code) {
+  $t = Read-Src $f
+  $n = ([regex]::Matches($t, [regex]::Escape($anchor))).Count
+  if ($n -ne 1) { throw "Point d'insertion trouvé $n fois dans $f (attendu : 1)" }
+  Write-Src $f $t.Replace($anchor, ($code -replace "`r`n", "`n") + $anchor)
+}
+
+# --- Patch 1a : halo-core (accueil, réglages, raccourcis) = composant INTERNE du navigateur, comme chez Brave :
+#     prêt avant la 1re fenêtre, donc le 1er onglet est toujours l'accueil Halo.
+Insert-Before "chrome\browser\extensions\component_loader.cc" "#if BUILDFLAG(ENABLE_HANGOUT_SERVICES_EXTENSION)`n  const bool enable_hangout_services_extension_for_testing =" @'
+#if BUILDFLAG(IS_WIN)
+  // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core
+  if (!should_disable_background_extensions) {
+    base::FilePath halo_exe_dir;
+    if (base::PathService::Get(base::DIR_EXE, &halo_exe_dir)) {
+      base::FilePath halo_core =
+          halo_exe_dir.Append(FILE_PATH_LITERAL("halo_extensions"))
+              .Append(FILE_PATH_LITERAL("halo-core"));
+      // Manifeste lu une seule fois au demarrage (HaloPreloadCoreManifest) : ici la lecture
+      // du disque est interdite quand on cree un nouveau profil (plantage sinon).
+      const std::optional<base::DictValue>& halo_manifest = HaloCoreManifest();
+      if (halo_manifest) {
+        Remove(GenerateId(*halo_manifest));
+        Add(halo_manifest->Clone(), halo_core, true);
+      }
+    }
+  }
+#endif
+
+'@
+Insert-Before "chrome\browser\extensions\component_loader.cc" "ExtensionId ComponentLoader::AddOrReplace(const base::FilePath& path) {" @'
+// HALO: manifeste de halo-core, lu une seule fois au demarrage du navigateur
+// (appele par chrome_main_delegate.cc, avant l'interdiction des lectures disque).
+static std::optional<base::DictValue>& HaloCoreManifest() {
+  static base::NoDestructor<std::optional<base::DictValue>> halo_manifest;
+  return *halo_manifest;
+}
+
+void HaloPreloadCoreManifest();
+void HaloPreloadCoreManifest() {
+  base::FilePath halo_exe_dir;
+  if (HaloCoreManifest() ||
+      !base::PathService::Get(base::DIR_EXE, &halo_exe_dir)) {
+    return;
+  }
+  base::FilePath halo_core =
+      halo_exe_dir.Append(FILE_PATH_LITERAL("halo_extensions"))
+          .Append(FILE_PATH_LITERAL("halo-core"));
+  if (!base::PathExists(halo_core)) {
+    return;
+  }
+  std::string error;
+  HaloCoreManifest() = file_util::LoadManifest(halo_core, &error);
+  if (!HaloCoreManifest()) {
+    LOG(ERROR) << "Halo: halo-core illisible: " << error;
+  }
+}
+
+'@
+$f = "chrome\browser\extensions\component_loader.cc"
+$t = Read-Src $f
+Write-Src $f $t.Replace('#include "base/logging.h"', "#include `"base/logging.h`"`n#include `"base/no_destructor.h`"")
+
+# --- Patch 1b : les autres modules Halo (Boucliers Halo…) sont chargés au démarrage depuis
+#     <chrome.exe>\halo_extensions. (Pas en composant : Chromium ne gère pas le filtrage réseau
+#     des composants, cf. TODO crbug.com/40508457 dans extension_registrar.cc)
+Insert-Before "chrome\app\chrome_main_delegate.cc" "#if !defined(BUILDING_CHROME_RENDERER)`n  const bool is_browser = !command_line.HasSwitch(switches::kProcessType);" @'
+#if !defined(BUILDING_CHROME_RENDERER) && BUILDFLAG(IS_WIN)
+  // HALO: modules Halo, charges depuis <dossier de chrome.exe>\halo_extensions
+  if (!command_line.HasSwitch(switches::kProcessType)) {
+    extensions::HaloPreloadCoreManifest();
+    base::FilePath halo_exe_dir;
+    if (base::PathService::Get(base::DIR_EXE, &halo_exe_dir)) {
+      base::FileEnumerator halo_dirs(
+          halo_exe_dir.Append(FILE_PATH_LITERAL("halo_extensions")), false,
+          base::FileEnumerator::DIRECTORIES);
+      base::CommandLine* halo_cl = base::CommandLine::ForCurrentProcess();
+      base::FilePath::StringType halo_list =
+          halo_cl->GetSwitchValueNative("load-extension");
+      bool halo_found = false;
+      for (base::FilePath p = halo_dirs.Next(); !p.empty();
+           p = halo_dirs.Next()) {
+        if (p.BaseName().value() == FILE_PATH_LITERAL("halo-core")) {
+          continue;  // composant interne (component_loader.cc)
+        }
+        if (!halo_list.empty()) {
+          halo_list += FILE_PATH_LITERAL(",");
+        }
+        halo_list += p.value();
+        halo_found = true;
+      }
+      if (halo_found) {
+        halo_cl->AppendSwitchNative("load-extension", halo_list);
+      }
+    }
+  }
+#endif
+
+'@
+$f = "chrome\app\chrome_main_delegate.cc"
+$t = Read-Src $f
+Write-Src $f $t.Replace('#include "base/files/file_path.h"', "#include `"base/files/file_enumerator.h`"`n#include `"base/files/file_path.h`"")
+Insert-Before "chrome\app\chrome_main_delegate.cc" "std::optional<int> ChromeMainDelegate::BasicStartupComplete() {" @'
+#if BUILDFLAG(IS_WIN)
+namespace extensions {
+void HaloPreloadCoreManifest();  // HALO: component_loader.cc
+}  // namespace extensions
+#endif
+
+'@
+
+# --- Patch 2 : les modules Halo ne se présentent pas comme des extensions :
+#     absents de la page chrome://extensions et du menu "pièce de puzzle" (boutons épinglés conservés)
+Insert-Before "chrome\browser\ui\extensions\extensions_menu_view_model.cc" "  auto action_model = delegate_->CreateActionViewModel(action_id);`n  if (action_model) {`n    action_icon_subscriptions_" @'
+  // HALO: pas de module Halo (bouclier, reglages) dans le menu des extensions
+  if (const extensions::Extension* halo_ext =
+          GetExtension(*browser_->GetProfile(), action_id);
+      halo_ext && halo_ext->path().DirName().BaseName().value() ==
+                      FILE_PATH_LITERAL("halo_extensions")) {
+    return nullptr;
+  }
+
+'@
+Insert-Before "extensions\browser\ui_util.cc" "  return ShouldDisplayInExtensionSettings(extension.GetType(),`n                                          extension.location());" @'
+  // HALO: les modules Halo (dossier halo_extensions) font partie du navigateur
+  if (extension.path().DirName().BaseName().value() ==
+      FILE_PATH_LITERAL("halo_extensions")) {
+    return false;
+  }
+
+'@
+
+# --- Patch 3 : pas de page "Connectez-vous à Halo" au premier lancement (pas de synchro Google)
+$f = "chrome\browser\ui\startup\first_run_service.cc"
+$t = Read-Src $f
+$old = "bool ShouldOpenFirstRun(Profile* profile) {`n  return IsFirstRunEligibleProcess()"
+if (-not $t.Contains($old)) { throw "ShouldOpenFirstRun introuvable dans $f" }
+# (constante "de configuration" : clang ne signale pas le code qui suit comme inaccessible)
+Write-Src $f $t.Replace($old, "bool ShouldOpenFirstRun(Profile* profile) {`n  // HALO: pas d'ecran de connexion au 1er lancement`n  static const bool kHaloShowFirstRun = false;`n  if (!kHaloShowFirstRun) {`n    return false;`n  }`n  return IsFirstRunEligibleProcess()")
+
+# --- Patch 4 : logo produit (onglets, barres d'info, menus) = anneau Halo au lieu du logo Chromium/Chrome
+function Format-Num($x) {
+  if ($x -eq [math]::Floor($x)) { return [string][int]$x }
+  return [string]::Format([Globalization.CultureInfo]::InvariantCulture, "{0:0.##}f", $x)
+}
+function Halo-Icon($size) {
+  $c = Format-Num ($size / 2)
+  $r1 = Format-Num ($size * 0.44); $r2 = Format-Num ($size * 0.29); $r3 = Format-Num ($size * 0.15)
+  # anneau + point central (règle de remplissage pair-impair par défaut)
+  "CANVAS_DIMENSIONS, $size,`nCIRCLE, $c, $c, $r1,`nCIRCLE, $c, $c, $r2,`nCIRCLE, $c, $c, $r3`n"
+}
+foreach ($f in "components\vector_icons\chromium\product.icon", "components\vector_icons\chromium\product_refresh.icon", "chrome\app\vector_icons\chrome_product.icon") {
+  $size = [int]([regex]::Match((Read-Src $f), 'CANVAS_DIMENSIONS,\s*(\d+)').Groups[1].Value)
+  Write-Src $f (Halo-Icon $size)
+}
+
+# --- Patch 5 : pas de bandeau "Personnaliser" en bas de l'accueil Halo
+function Replace-Once($f, $old, $new) {
+  $t = Read-Src $f
+  if (-not $t.Contains($old)) { throw "Texte introuvable dans $f : $old" }
+  Write-Src $f $t.Replace($old, ($new -replace "`r`n", "`n"))
+}
+Replace-Once "components\search\ntp_features.cc" "BASE_FEATURE(kNtpFooter, base::FEATURE_ENABLED_BY_DEFAULT);" "BASE_FEATURE(kNtpFooter, base::FEATURE_DISABLED_BY_DEFAULT);  // HALO"
+
+# --- Patch 6 : pas de bouton "Mode IA" (Google) dans la barre d'adresse par défaut
+Replace-Once "components\omnibox\browser\omnibox_prefs.cc" "      kShowAiModeOmniboxButton, true," "      kShowAiModeOmniboxButton, false,  // HALO"
+
+# --- Patch 7 : thème du navigateur sombre par défaut (thème par défaut de Chromium, en mode sombre)
+Replace-Once "chrome\browser\themes\theme_service.cc" "      prefs::kBrowserColorScheme,`n      std::to_underlying(ThemeService::BrowserColorScheme::kSystem));" "      prefs::kBrowserColorScheme,`n      std::to_underlying(ThemeService::BrowserColorScheme::kDark));  // HALO"
+
+# --- Patch 8 : barre d'adresse : "Rechercher sur <moteur> ou saisir une URL" au lieu de "Demandez à Google"
+Replace-Once "chrome\browser\ui\views\omnibox\omnibox_placeholder_util.cc" "  return template_url_service && is_aim_popup_enabled &&" "  static const bool kHaloAskPlaceholder = false;  // HALO`n  return kHaloAskPlaceholder && template_url_service && is_aim_popup_enabled &&"
+Replace-Once "chrome\browser\ui\views\omnibox\omnibox_placeholder_util.cc" "  out_a11y_placeholder = std::nullopt;`n  out_placeholder_text = std::u16string();" "  static const bool kHaloAimPlaceholder = false;  // HALO: pas d'invite IA Google`n  out_a11y_placeholder = std::nullopt;`n  out_placeholder_text = std::u16string();"
+Replace-Once "chrome\browser\ui\views\omnibox\omnibox_placeholder_util.cc" "  } else if (ShouldInstallAimPlaceholderText(controller)) {" "  } else if (kHaloAimPlaceholder &&`n             ShouldInstallAimPlaceholderText(controller)) {"
+
+# --- Patch 9 : adresses halo:// pour les pages internes, comme brave:// chez Brave
+#     a) "halo" est un schéma d'adresse reconnu
+Replace-Once "chrome\common\chrome_content_client.cc" "    schemes->standard_schemes.push_back(standard_scheme);`n" "    schemes->standard_schemes.push_back(standard_scheme);`n  schemes->standard_schemes.push_back(`"halo`");  // HALO: halo://`n"
+#     b) taper halo://settings ouvre chrome://settings
+Insert-Before "chrome\browser\chrome_content_browser_client.cc" "void ChromeContentBrowserClient::BrowserURLHandlerCreated(" @'
+// HALO: halo://... = chrome://... (adresses des pages internes, comme brave://)
+static bool HandleHaloSchemeRewrite(GURL* url,
+                                    content::BrowserContext* browser_context) {
+  if (url->SchemeIs("halo")) {
+    GURL::Replacements halo_replacements;
+    halo_replacements.SetSchemeStr(content::kChromeUIScheme);
+    *url = url->ReplaceComponents(halo_replacements);
+  }
+  return false;
+}
+
+'@
+Replace-Once "chrome\browser\chrome_content_browser_client.cc" "  handler->AddHandlerPair(&HandleNewTabPageLocationOverride," "  handler->AddHandlerPair(&HandleHaloSchemeRewrite,  // HALO`n                          BrowserURLHandler::null_handler());`n  handler->AddHandlerPair(&HandleNewTabPageLocationOverride,"
+#     c) la barre d'adresse traite halo://… comme une adresse (pas une recherche)
+Replace-Once "chrome\browser\autocomplete\chrome_autocomplete_scheme_classifier.cc" "       base::EqualsCaseInsensitiveASCII(scheme, url::kDataScheme))) {" "       base::EqualsCaseInsensitiveASCII(scheme, url::kDataScheme) ||`n       base::EqualsCaseInsensitiveASCII(scheme, `"halo`"))) {  // HALO"
+#     d) affichage : chrome://… s'affiche halo://… (barre d'adresse, historique, favoris…)
+Replace-Once "components\url_formatter\url_formatter.cc" "  DCHECK(adjustments);`n  adjustments->clear();" @'
+  DCHECK(adjustments);
+  // HALO: les pages internes s'affichent en halo:// (comme brave://)
+  if (url.SchemeIs("chrome")) {
+    GURL::Replacements halo_replacements;
+    halo_replacements.SetSchemeStr("halo");
+    GURL halo_url = url.ReplaceComponents(halo_replacements);
+    if (halo_url.is_valid() && halo_url.SchemeIs("halo")) {
+      return FormatUrlWithAdjustments(halo_url, format_types, unescape_rules,
+                                      new_parsed, prefix_end, adjustments);
+    }
+  }
+  adjustments->clear();
+'@
+
+# --- Patch 11 : invite neutre dans la barre d'adresse (comme l'accueil Halo), sans nom de moteur
+$haloOldPh = @'
+    out_placeholder_text = l10n_util::GetStringFUTF16(
+        ShouldUseAskPlaceholderText(client->IsAimPopupEnabled(),
+                                    client->GetTemplateURLService())
+            ? IDS_WEBUI_OMNIBOX_PLACEHOLDER_TEXT
+            : IDS_OMNIBOX_PLACEHOLDER_TEXT,
+        default_provider->short_name());
+'@
+$haloNewPh = @'
+    // HALO: invite neutre, comme l'accueil Halo
+    (void)default_provider;
+    out_placeholder_text = u"Rechercher sur le Web ou saisir une adresse";
+'@
+Replace-Once "chrome\browser\ui\views\omnibox\omnibox_placeholder_util.cc" ($haloOldPh -replace "`r`n", "`n") $haloNewPh
+
+# --- Patch 12 : recherches sans traceurs Chrome : pas de "sourceid=chrome" ni de statistiques
+#     de saisie (gs_lcrp) envoyées au moteur de recherche
+Replace-Once "components\search_engines\template_url.cc" "            HandleReplacement(`"sourceid`", `"chrome`", replacement, &url);" "            // HALO: pas de sourceid=chrome"
+Replace-Once "components\search_engines\template_url.cc" "        if (searchbox_stats_size == 0) {`n          break;`n        }" "        static const bool kHaloNoSearchboxStats = true;  // HALO`n        if (searchbox_stats_size == 0 || kHaloNoSearchboxStats) {`n          break;`n        }"
+
+Replace-Once "components\search_engines\template_url.cc" "        if (!source_param.empty()) {" "        static const bool kHaloNoSource = true;  // HALO: pas de source=chrome.ob`n        if (!source_param.empty() && !kHaloNoSource) {"
+Replace-Once "components\search_engines\template_url.cc" "          HandleReplacement(`"oq`", original_query, replacement, &url);" "          static const bool kHaloNoOq = true;  // HALO: pas de oq=`n          if (!kHaloNoOq) {`n            HandleReplacement(`"oq`", original_query, replacement, &url);`n          }"
+
+# --- Patch 13 : barre du haut au style Halo (néon violet / cyan, comme le menu Réglages)
+#     Mélangeur de couleurs appliqué en dernier, en mode sombre, sans thème choisi par l'utilisateur.
+Insert-Before "chrome\browser\ui\color\chrome_color_mixers.cc" "void AddChromeColorMixers(ui::ColorProvider* provider," @'
+// HALO: style "neon" de la barre du haut (onglets, barre d'adresse, boutons)
+static void AddHaloColorMixer(ui::ColorProvider* provider,
+                              const ui::ColorProviderKey& key) {
+  if (key.color_mode != ui::ColorProviderKey::ColorMode::kDark ||
+      key.custom_theme) {
+    return;
+  }
+  const SkColor kFrame = SkColorSetRGB(0x0B, 0x09, 0x1C);
+  const SkColor kFrameInactive = SkColorSetRGB(0x12, 0x0F, 0x26);
+  const SkColor kBar = SkColorSetRGB(0x17, 0x12, 0x30);
+  const SkColor kWell = SkColorSetRGB(0x0B, 0x09, 0x1C);
+  const SkColor kWellHover = SkColorSetRGB(0x13, 0x0F, 0x2C);
+  const SkColor kViolet = SkColorSetRGB(0x7C, 0x5C, 0xFF);
+  const SkColor kCyan = SkColorSetRGB(0x00, 0xE5, 0xFF);
+  const SkColor kCyanSoft = SkColorSetRGB(0x8F, 0xF4, 0xFF);
+  const SkColor kText = SkColorSetRGB(0xEE, 0xEC, 0xFF);
+  const SkColor kTextDim = SkColorSetRGB(0xA9, 0x9F, 0xD6);
+  const SkColor kLine = SkColorSetRGB(0x2A, 0x21, 0x55);
+
+  ui::ColorMixer& mixer = provider->AddMixer();
+  mixer[ui::kColorFrameActive] = {kFrame};
+  mixer[ui::kColorFrameInactive] = {kFrameInactive};
+  mixer[kColorToolbar] = {kBar};
+  mixer[kColorTabBackgroundActiveFrameActive] = {kBar};
+  mixer[kColorTabBackgroundActiveFrameInactive] = {kBar};
+  mixer[kColorTabBackgroundInactiveFrameActive] = {kFrame};
+  mixer[kColorTabBackgroundInactiveFrameInactive] = {kFrameInactive};
+  mixer[kColorTabForegroundActiveFrameActive] = {kText};
+  mixer[kColorTabForegroundInactiveFrameActive] = {kTextDim};
+  mixer[kColorTabDividerFrameActive] = {kLine};
+  mixer[kColorNewTabButtonForegroundFrameActive] = {kCyan};
+  mixer[kColorLocationBarBackground] = {kWell};
+  mixer[kColorLocationBarBackgroundHovered] = {kWellHover};
+  mixer[kColorLocationBarBorder] = {SkColorSetA(kViolet, 0x99)};
+  mixer[kColorLocationBarBorderOpaque] = {kViolet};
+  mixer[kColorOmniboxText] = {kText};
+  mixer[kColorToolbarButtonIcon] = {kCyan};
+  mixer[kColorToolbarButtonIconHovered] = {kCyanSoft};
+  mixer[kColorToolbarButtonIconInactive] = {SkColorSetA(kCyan, 0x55)};
+  mixer[kColorToolbarInkDropHover] = {kCyan};
+  mixer[kColorToolbarSeparator] = {kLine};
+  mixer[kColorToolbarContentAreaSeparator] = {kViolet};
+  mixer[kColorToolbarTopSeparatorFrameActive] = {kLine};
+  mixer[kColorBookmarkBarBackground] = {kBar};
+  mixer[kColorBookmarkBarForeground] = {kText};
+  mixer[kColorBookmarkButtonIcon] = {kCyan};
+  mixer[kColorOmniboxResultsBackground] = {SkColorSetRGB(0x14, 0x10, 0x30)};
+  mixer[kColorOmniboxResultsBackgroundHovered] = {SkColorSetRGB(0x21, 0x1A, 0x48)};
+  mixer[kColorOmniboxResultsBackgroundSelected] = {SkColorSetRGB(0x2B, 0x21, 0x60)};
+  mixer[kColorOmniboxResultsIcon] = {kCyan};
+  mixer[kColorOmniboxResultsFocusIndicator] = {kCyan};
+  mixer[ui::kColorFocusableBorderFocused] = {kCyan};
+  mixer[kColorAvatarButtonHighlightDefault] = {kViolet};
+  mixer[kColorAppMenuHighlightDefault] = {kViolet};
+  mixer[kColorToolbarButtonBackgroundHighlightedDefault] = {SkColorSetA(kViolet, 0x55)};
+}
+
+'@
+Replace-Once "chrome\browser\ui\color\chrome_color_mixers.cc" "  AddNativeChromeColorMixer(provider, key);`n" "  AddNativeChromeColorMixer(provider, key);`n  AddHaloColorMixer(provider, key);  // HALO`n"
+Replace-Once "chrome\browser\ui\color\chrome_color_mixers.cc" "#include `"ui/color/color_provider_utils.h`"" "#include `"chrome/browser/ui/color/chrome_color_id.h`"`n#include `"third_party/skia/include/core/SkColor.h`"`n#include `"ui/color/color_id.h`"`n#include `"ui/color/color_mixer.h`"`n#include `"ui/color/color_provider.h`"`n#include `"ui/color/color_provider_key.h`"`n#include `"ui/color/color_recipe.h`"`n#include `"ui/color/color_provider_utils.h`""
+
+# --- Patch 14 : pas de bandeau "Les clés API Google sont manquantes" (Halo n'utilise pas la synchro Google)
+Replace-Once "chrome\browser\ui\startup\infobar_utils.cc" "  if (!google_apis::HasAPIKeyConfigured()) {" "  static const bool kHaloApiKeysInfoBar = false;  // HALO`n  if (kHaloApiKeysInfoBar && !google_apis::HasAPIKeyConfigured()) {"
+
+# --- Patch 10 : pages internes (Paramètres…) : logo et icône Halo, textes "Chrome" -> "Halo" en français
+$node = (Get-Command node -ErrorAction SilentlyContinue).Source
+if (-not $node) { $node = "$Src\third_party\node\win\node.exe" }
+& $node "$PSScriptRoot\halo-ui-patches.mjs" $Src
+if ($LASTEXITCODE) { throw "halo-ui-patches a échoué" }
+
+Write-Host "`nPatchs Halo appliqués." -ForegroundColor Green

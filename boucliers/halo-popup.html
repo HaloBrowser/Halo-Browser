@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Boucliers Halo</title>
+<link rel="stylesheet" href="halo-popup.css">
+</head>
+<body class="loading">
+<div id="app">
+  <header>
+    <img src="img/icon_64.png" alt="" id="logo">
+    <b>Boucliers</b>
+    <span id="state"></span>
+  </header>
+
+  <div class="site"><span class="av" id="av"></span><span id="site"></span></div>
+
+  <div class="big">
+    <div id="count">0</div>
+    <div class="lbl">pubs et traqueurs bloqués<br>sur cette page</div>
+  </div>
+
+  <div class="onsite">
+    <label class="row"><span>Bloquer les pubs et les traqueurs <b>sur ce site</b></span><input type="checkbox" id="toggle"></label>
+    <p class="note" id="hint"></p>
+
+    <div id="levels" role="radiogroup" aria-label="Niveau de blocage">
+      <button data-l="1" title="Pubs et traqueurs les plus courants. Le plus compatible.">Léger</button>
+      <button data-l="2" title="Pubs, traqueurs, pubs YouTube et pop-ups. Recommandé.">Normal</button>
+      <button data-l="3" title="Tout ce qui peut l'être. Peut casser certains sites.">Strict</button>
+    </div>
+  </div>
+
+  <p class="note nosite-msg">Les boucliers ne s'appliquent qu'aux sites Web.</p>
+
+  <button class="btn" id="settings">Réglages du bloqueur</button>
+</div>
+<script src="halo-popup.js" type="module"></script>
+</body>
+</html>

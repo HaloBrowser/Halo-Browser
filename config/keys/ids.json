@@ -1,0 +1,14 @@
+{
+  "halo-core": {
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA74agJcJiHX2hYVbc6MGsi5GOK1q3ic3/hpMG4iIXz4sKmdS7s5slVQh10dIRN/nEeTDT3UcudWrpj9cyk/Bf8TVaSpw6HRlegHxkF+DlNHFiU/YGD3qaZpd5Uw2xQ4jXWr2YonFkZgI8ZSRQ9ffbWdkx5vA3qr5q4C4aBQdBxpEv+Bvekkdz32XWSO+eUIsJp7aRJiiUc59/m18z6R50/H7hD7KD01tInmdDXaYc7dYOR9O4aDhM1/IHKMYaU90ogIRRspE6O5eJO16M9SjsW0MakhkKcamPq8SAH9GUAEaSOiFnoLW/MkvI2/IKIQd/OkuioNt8EMtang8lJvPtbQIDAQAB",
+    "id": "miefahhbeccjbcphkajpnohlhmecagdm"
+  },
+  "halo-boucliers": {
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3il2TQNC3kKZ2hbKzOpBh/F0FEsjmfrLdWKoBuXnc+F9Wa05q8HFysXCN0QR9znmty3zInRIULcvhsi/y6kma3oJeSszT6C5PMvn/om9jqVrCDITo2IhvwYDD2eukdack8Box/pujV/w/4F0o0CuT/bGrSikA5BU5LCbYj2UI09Nu9Q3gPtpkpMREtTCJPy2kwOmypFsJkNiNPZI5sQ36tkzp9ZgOf81UZmCtmQUUPw3zgBb4vJmsD2TGgrfAXg+1p+NcXtt18CVszS34zrQ1mDsHtYI55QN+52bHUXC7nxKzKaytkf2SbP7mNZDHDS5WuhUr1Jx7ilkUtRGY/+s8wIDAQAB",
+    "id": "imieocpgjlpfkejjgiopifjhndgfnhbd"
+  },
+  "halo-theme": {
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtQTtEIkVgb1M/QsUfCGf6B+CCmLRc2QCiKUovnBcmZ8lbwW9AdOWuhxRFD02pjFVm7kr9aaD6oO3GVbYSyfpNPq5RpLyWylFz7J2WXWnuH0q4ZusIpR2QBeOnF8w0iwI4A7+ORh0wuF1gdIqig3LNJpIWFSOJ0mICQ4o46YgMqw7WfdvzfZbvYp97qVufjoCv2jlWtyGv1wGpTUxtgtxhz1a5fg4odAXaMME1jN/hEs+wMl6zUMuIqKRhdKGoqqD/4FLTVTSrPaIZtVwN8YjFKHeQlncMq1f5pNGGNRdojSm2KDP7mFO6jtoJGBvW+K66ipqPbiFLWJqNRqwK1rEzQIDAQAB",
+    "id": "gbbalbdebfplonaeaogmkpidpiohdikp"
+  }
+}

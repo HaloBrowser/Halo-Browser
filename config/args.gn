@@ -1,0 +1,18 @@
+# Halo V4 - options de compilation de Chromium (copié dans out\Halo\args.gn)
+
+# Version "release" rapide, un seul gros chrome.dll (pas de debug)
+is_debug = false
+is_component_build = false
+target_cpu = "x64"
+
+# Pas de symboles de débogage : compilation et disque bien plus légers
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+
+# Lecture des vidéos H.264/AAC (YouTube, Twitch, etc.)
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# Pas d'optimisation par profil (évite un téléchargement et des soucis de version)
+chrome_pgo_phase = 0

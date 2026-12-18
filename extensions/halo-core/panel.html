@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Réglages</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div id="app">
+  <div class="ph"><b>Réglages</b><span id="ver"></span></div>
+
+  <section>
+    <h3>Navigateur par défaut</h3>
+    <button class="btn primary" data-open="chrome://settings/defaultBrowser">Définir Halo comme navigateur par défaut</button>
+  </section>
+
+  <section>
+    <h3>Thème</h3>
+    <div id="themes"></div>
+    <p class="note">Couleurs de la page d'accueil et de ce panneau. Barre de favoris : <b>Ctrl Maj B</b>.
+      Couleur des onglets : <a href="#" data-open="chrome://settings/appearance">Apparence</a>.</p>
+  </section>
+
+  <section>
+    <h3>Moteur de recherche</h3>
+    <button class="btn" data-open="chrome://settings/search">Choisir le moteur de recherche</button>
+  </section>
+
+  <section>
+    <h3>Bloqueur de pubs et traqueurs</h3>
+    <p class="note" style="margin-top:0">Clique sur le <b>bouclier</b> en haut à droite pour voir ce qui est bloqué
+      et régler le niveau site par site (comme Brave). Les pubs YouTube sont bloquées.</p>
+    <button class="btn" id="shieldsettings">Réglages du bloqueur</button>
+  </section>
+
+  <section>
+    <h3>Boucliers</h3>
+    <label class="row"><span>Retirer les traqueurs des liens (utm, fbclid…)</span><input type="checkbox" id="cleanUrls"></label>
+    <label class="row"><span>Demander aux sites de ne pas me pister (GPC)</span><input type="checkbox" id="gpc"></label>
+    <div class="row"><span>Passer les sites en HTTPS</span><button class="btn sm" data-open="chrome://settings/security">Régler</button></div>
+  </section>
+
+  <section>
+    <h3>Mots de passe</h3>
+    <button class="btn" data-open="chrome://password-manager/passwords">Ouvrir le gestionnaire de mots de passe</button>
+  </section>
+
+  <section>
+    <h3>Navigation</h3>
+    <div class="row"><span>Rouvrir les onglets au démarrage</span><button class="btn sm" data-open="chrome://settings/onStartup">Régler</button></div>
+    <div class="row"><span>Téléchargements</span><button class="btn sm" data-open="chrome://settings/downloads">Régler</button></div>
+    <div class="row"><span>Autorisations des sites</span><button class="btn sm" data-open="chrome://settings/content">Régler</button></div>
+  </section>
+
+  <section>
+    <h3>Effacer les données de navigation</h3>
+    <div class="row"><span>Période (historique)</span>
+      <select id="clrange" class="mini">
+        <option value="3600000">Dernière heure</option><option value="86400000">Dernières 24 h</option>
+        <option value="604800000">7 derniers jours</option><option value="0" selected>Depuis toujours</option>
+      </select>
+    </div>
+    <label class="row"><span>Historique</span><input type="checkbox" id="clhist" checked></label>
+    <label class="row"><span>Cookies et données des sites</span><input type="checkbox" id="clcookies"></label>
+    <label class="row"><span>Images et fichiers en cache</span><input type="checkbox" id="clcache" checked></label>
+    <label class="row"><span>Liste des téléchargements</span><input type="checkbox" id="cldl"></label>
+    <button class="btn" id="clgo">Effacer les données</button>
+    <p class="note">Les cookies te déconnectent des sites. Tes mots de passe, favoris et réglages ne sont pas touchés.</p>
+  </section>
+
+  <section>
+    <h3>Raccourcis de recherche</h3>
+    <p class="note" style="margin:0 0 8px">Tape par ex. <b>!yt minecraft</b> ou <b>minecraft !yt</b> dans la barre d'adresse.
+      Calcul : <b>= 12*7+3</b> dans la barre d'adresse, ou directement sur la page d'accueil.</p>
+    <div class="keys" id="bangs"></div>
+  </section>
+
+  <section>
+    <h3>Raccourcis</h3>
+    <div class="keys">
+      <kbd>Ctrl T</kbd><span>Nouvel onglet</span>
+      <kbd>Ctrl N</kbd><span>Nouvelle fenêtre</span>
+      <kbd>Ctrl Maj N</kbd><span>Fenêtre de navigation privée</span>
+      <kbd>Ctrl W</kbd><span>Fermer l'onglet</span>
+      <kbd>Ctrl Maj T</kbd><span>Rouvrir l'onglet fermé</span>
+      <kbd>Ctrl L</kbd><span>Barre d'adresse</span>
+      <kbd>Ctrl F</kbd><span>Chercher dans la page</span>
+      <kbd>Ctrl D</kbd><span>Ajouter aux favoris</span>
+      <kbd>Ctrl Maj B</kbd><span>Barre de favoris</span>
+      <kbd>Ctrl H</kbd><span>Historique</span>
+      <kbd>Ctrl J</kbd><span>Téléchargements</span>
+      <kbd>Ctrl Maj O</kbd><span>Favoris</span>
+      <kbd>Ctrl P</kbd><span>Imprimer</span>
+      <kbd>Ctrl S</kbd><span>Enregistrer la page</span>
+      <kbd>Ctrl U</kbd><span>Code source</span>
+      <kbd>Ctrl Maj S</kbd><span>Capture d'écran de la page</span>
+      <kbd>Ctrl Maj Suppr</kbd><span>Effacer les données</span>
+      <kbd>Ctrl Tab</kbd><span>Onglet suivant</span>
+      <kbd>Ctrl 1…9</kbd><span>Aller à l'onglet</span>
+      <kbd>Ctrl + / −</kbd><span>Zoom</span>
+      <kbd>F11</kbd><span>Plein écran</span>
+      <kbd>F12</kbd><span>Outils de développement</span>
+    </div>
+  </section>
+</div>
+<div id="toast"></div>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

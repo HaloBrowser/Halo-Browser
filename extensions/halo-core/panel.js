@@ -1,0 +1,69 @@
+// Panneau Réglages de Halo (panneau latéral, bouton engrenage en haut à droite)
+import { BANGS, THEMES } from "./shields.js";
+
+const $ = id => document.getElementById(id);
+const BOUCLIERS_ID = "imieocpgjlpfkejjgiopifjhndgfnhbd";   // extension "Boucliers Halo" (clé fixe)
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 1800);
+}
+
+$("ver").textContent = "Halo " + chrome.runtime.getManifest().version;
+
+// ---------- Thème ----------
+function applyTheme(key) {
+  const t = THEMES[key] || THEMES.neon, r = document.documentElement.style;
+  for (const k of ["a1", "a2", "page", "fg", "glass", "bg1", "bg2", "inp"]) r.setProperty("--" + k, t[k]);
+  document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("on", s.dataset.k === key));
+}
+for (const [k, t] of Object.entries(THEMES)) {
+  const s = document.createElement("div");
+  s.className = "swatch"; s.dataset.k = k; s.title = t.n;
+  s.style.background = `linear-gradient(135deg,${t.a1},${t.a2})`;
+  s.onclick = () => { chrome.storage.local.set({ theme: k }); applyTheme(k); toast("Thème " + t.n); };
+  $("themes").appendChild(s);
+}
+
+// ---------- Réglages enregistrés (boucliers) ----------
+const DEF = { theme: "neon", cleanUrls: true, gpc: true };
+const s = await chrome.storage.local.get(DEF);
+applyTheme(s.theme);
+for (const k of ["cleanUrls", "gpc"]) {
+  $(k).checked = !!s[k];
+  $(k).onchange = e => { chrome.storage.local.set({ [k]: e.target.checked }); toast("Enregistré"); };
+}
+chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.theme) applyTheme(c.theme.newValue); });
+
+// ---------- Liens vers les pages du navigateur ----------
+document.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", e => {
+  e.preventDefault();
+  chrome.tabs.create({ url: el.dataset.open });
+}));
+$("shieldsettings").onclick = () => chrome.tabs.create({ url: `chrome-extension://${BOUCLIERS_ID}/dashboard.html` });
+
+// ---------- Effacer les données ----------
+$("clgo").onclick = async () => {
+  const range = +$("clrange").value;
+  const what = {
+    history: $("clhist").checked,
+    cookies: $("clcookies").checked, localStorage: $("clcookies").checked, indexedDB: $("clcookies").checked,
+    serviceWorkers: $("clcookies").checked, cacheStorage: $("clcookies").checked,
+    cache: $("clcache").checked,
+    downloads: $("cldl").checked
+  };
+  if (!Object.values(what).some(Boolean)) return toast("Rien de coché");
+  $("clgo").disabled = true;
+  try {
+    await chrome.browsingData.remove({ since: range ? Date.now() - range : 0 }, what);
+    toast("Données effacées");
+  } catch (e) { toast("Erreur : " + e.message); }
+  $("clgo").disabled = false;
+};
+
+// ---------- Raccourcis de recherche ----------
+for (const [k, [name]] of Object.entries(BANGS)) {
+  const kb = document.createElement("kbd"); kb.textContent = "!" + k;
+  const sp = document.createElement("span"); sp.textContent = name;
+  $("bangs").append(kb, sp);
+}

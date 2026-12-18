@@ -1,0 +1,55 @@
+{
+  "https_only_mode_enabled": true,
+  "enable_do_not_track": true,
+  "session": {
+    "restore_on_startup": 1
+  },
+  "signin": {
+    "allowed": false
+  },
+  "browser": {
+    "show_home_button": false,
+    "check_default_browser": false
+  },
+  "bookmark_bar": {
+    "show_on_all_tabs": true
+  },
+  "extensions": {
+    "pinned_extensions": [
+      "imieocpgjlpfkejjgiopifjhndgfnhbd",
+      "miefahhbeccjbcphkajpnohlhmecagdm"
+    ]
+  },
+  "distribution": {
+    "skip_first_run_ui": true,
+    "suppress_first_run_bubble": true,
+    "suppress_first_run_default_browser_prompt": true,
+    "import_bookmarks": false,
+    "import_history": false,
+    "import_search_engine": false,
+    "make_chrome_default_for_user": false
+  },
+  "omnibox": {
+    "show_ai_mode_omnibox_button": false
+  },
+  "privacy_sandbox": {
+    "m1": {
+      "topics_enabled": false,
+      "fledge_enabled": false,
+      "ad_measurement_enabled": false
+    }
+  },
+  "profile": {
+    "cookie_controls_mode": 1
+  },
+  "net": {
+    "network_prediction_options": 2
+  },
+  "url_keyed_anonymized_data_collection": {
+    "enabled": false
+  },
+  "alternate_error_pages": {
+    "enabled": false
+  },
+  "enable_a_ping": false
+}
