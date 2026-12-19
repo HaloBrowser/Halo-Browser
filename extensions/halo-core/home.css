@@ -70,3 +70,21 @@ form:focus-within svg{color:var(--a2)}
 /* laisse la place à l'encart sous les sites */
 @media (max-height:900px){body:has(#stats:not([hidden])){padding-bottom:150px}}
 @media (max-height:700px),(max-width:700px){#stats{display:none}body:has(#stats:not([hidden])){padding-bottom:0}}
+/* Nouvelle version de Halo disponible (en haut, au centre) */
+#upd{position:fixed;top:22px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:12px;
+  padding:8px 8px 8px 16px;border-radius:999px;background:var(--glass);border:1px solid color-mix(in srgb,var(--a2) 45%,transparent);
+  backdrop-filter:blur(20px);font-size:14px;white-space:nowrap;
+  box-shadow:0 10px 40px rgba(0,0,0,.25),0 0 30px color-mix(in srgb,var(--a1) 30%,transparent);animation:updIn .5s cubic-bezier(.2,.8,.2,1)}
+#upd[hidden]{display:none}
+@keyframes updIn{from{opacity:0;transform:translate(-50%,-14px)}}
+#upd .dot{width:8px;height:8px;border-radius:50%;background:var(--a2);box-shadow:0 0 10px var(--a2);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+#updText b{font-weight:600}
+#updGo{padding:6px 14px;border-radius:999px;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;text-decoration:none;
+  font-weight:600;font-size:13px;transition:filter .2s}
+#updGo:hover{filter:brightness(1.12)}
+#updX{width:28px;height:28px;border-radius:50%;border:0;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+#updX:hover{background:var(--glass);color:var(--fg)}
+#updX svg{width:14px;height:14px}
+@media (prefers-reduced-motion:reduce){#upd,#upd .dot{animation:none}}
+body:has(#upd:not([hidden])){padding-top:64px}

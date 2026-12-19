@@ -1,5 +1,6 @@
 // Panneau Réglages de Halo (panneau latéral, bouton engrenage en haut à droite)
 import { BANGS, THEMES } from "./shields.js";
+import { HALO_VERSION, RELEASES_PAGE, checkUpdate, isNewer, updatesEnabled } from "./update.js";
 
 const $ = id => document.getElementById(id);
 const BOUCLIERS_ID = "imieocpgjlpfkejjgiopifjhndgfnhbd";   // extension "Boucliers Halo" (clé fixe)
@@ -9,7 +10,7 @@ function toast(msg) {
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 1800);
 }
 
-$("ver").textContent = "Halo " + chrome.runtime.getManifest().version;
+$("ver").textContent = "Halo " + HALO_VERSION;
 
 // ---------- Thème ----------
 function applyTheme(key) {
@@ -67,3 +68,25 @@ for (const [k, [name]] of Object.entries(BANGS)) {
   const sp = document.createElement("span"); sp.textContent = name;
   $("bangs").append(kb, sp);
 }
+
+// ---------- Mises à jour ----------
+function showUpdate(u) {
+  if (u && isNewer(u.latest)) {
+    $("updStatus").textContent = `Halo ${u.latest} est disponible (tu as la ${HALO_VERSION})`;
+    $("updGet").textContent = `Télécharger Halo ${u.latest}`;
+    $("updGet").onclick = () => chrome.tabs.create({ url: u.url || RELEASES_PAGE });
+    $("updGet").hidden = false;
+  } else {
+    $("updStatus").textContent = `Halo ${HALO_VERSION} est à jour`;
+    $("updGet").hidden = true;
+  }
+}
+$("updCheck").checked = await updatesEnabled();
+$("updCheck").onchange = e => { chrome.storage.local.set({ updCheck: e.target.checked }); toast("Enregistré"); };
+showUpdate((await chrome.storage.local.get("upd")).upd);
+$("updNow").onclick = async () => {
+  $("updNow").disabled = true;
+  try { const u = await checkUpdate({ force: true }); showUpdate(u); if (!isNewer(u && u.latest)) toast("Halo est à jour"); }
+  catch { toast("Impossible de joindre GitHub"); }
+  $("updNow").disabled = false;
+};

@@ -44,6 +44,8 @@ if (-not $gh) {
     else { Stop-Publication "GitHub CLI n'est pas connecté. Lance : gh auth login" }
   }
 }
+$cfgVer = (Get-Content (Join-Path $HaloRoot 'config\halo-version.txt') -Raw).Trim()
+if ($cfgVer -ne $Version) { Stop-Publication "config\halo-version.txt dit $cfgVer mais tu publies $Version : mets-le à jour puis recompile (sinon l'alerte de mise à jour se trompe)" }
 $setupVer = (Get-Item 'G:\src\chromium\src\out\Halo\chrome.exe').VersionInfo.ProductVersion
 Write-Host "Halo $Version  ->  Chromium $setupVer, dépôt $Depot"
 

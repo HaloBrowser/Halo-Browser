@@ -12,6 +12,12 @@ New-Item -ItemType Directory -Force $dst | Out-Null
 # halo-core (accueil, réglages, raccourcis…) et Boucliers Halo : chargés comme composants internes par chrome.exe
 Copy-Item "$HaloRoot\extensions\*" $dst -Recurse -Force
 
+# Numéro de version de Halo (config\halo-version.txt), lu par l'accueil et les Réglages
+#   (alerte « Nouvelle version disponible »). À changer à chaque nouvelle Release.
+$haloVersion = (Get-Content "$HaloRoot\config\halo-version.txt" -Raw).Trim()
+if ($haloVersion -notmatch '^\d+\.\d+\.\d+$') { throw "config\halo-version.txt : version invalide ($haloVersion)" }
+[IO.File]::WriteAllText("$dst\halo-core\version.js", "export const HALO_VERSION = `"$haloVersion`";`n", (New-Object Text.UTF8Encoding $false))
+
 # Boucliers Halo (bouclier en haut à droite) : fabriqué à partir d'uBlock Origin Lite
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
 if (-not $node) { $node = "$Src\third_party\node\win\node.exe" }

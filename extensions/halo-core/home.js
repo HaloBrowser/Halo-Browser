@@ -2,6 +2,7 @@
 // Différences : sites les plus visités et saisie auto lus dans l'historique du navigateur,
 // recherche avec le moteur choisi dans les paramètres, thème choisi ici (bouton palette).
 import { bang, calc, THEMES, DEFAULT_SITES } from "./shields.js";
+import { checkUpdate, isNewer, updatesEnabled } from "./update.js";
 
 const $ = id => document.getElementById(id);
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
@@ -138,3 +139,21 @@ async function stats() {
   $("stats").hidden = false;
 }
 stats(); setInterval(stats, 5000);
+
+// ---------- Nouvelle version de Halo disponible ----------
+async function updateBanner() {
+  if (!(await updatesEnabled())) return;
+  const u = await checkUpdate();
+  if (!u || !isNewer(u.latest)) return;
+  const { updLater } = await chrome.storage.local.get("updLater");
+  if (updLater && updLater.v === u.latest && Date.now() < updLater.until) return;
+  const b = document.createElement("b"); b.textContent = "Halo " + u.latest;
+  $("updText").replaceChildren(b, " est disponible");
+  $("updGo").href = u.url;
+  $("upd").hidden = false;
+  $("updX").onclick = () => {
+    chrome.storage.local.set({ updLater: { v: u.latest, until: Date.now() + 3 * 24 * 3600 * 1000 } });
+    $("upd").hidden = true;
+  };
+}
+updateBanner();
