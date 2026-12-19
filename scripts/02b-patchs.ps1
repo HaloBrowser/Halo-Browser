@@ -37,7 +37,8 @@ $files = @(
   "chrome\browser\preloading\preloading_prefs.cc",
   "chrome\browser\net\profile_network_context_service.cc",
   "chrome\browser\ui\browser_ui_prefs.cc",
-  "chrome\VERSION"
+  "chrome\VERSION",
+  "chrome\browser\ui\views\extensions\extensions_menu_delegate_desktop.cc"
 )
 $ErrorActionPreference = "Continue"
 git checkout -- $files
@@ -367,8 +368,15 @@ Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyMod
 
 # --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
 #     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
-#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59
-Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=59"
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=60"
+
+# --- Patch 19 : menu "pièce de puzzle" sans crash quand il ne contient que les modules Halo (cachés, Patch 2).
+#     Chromium refermait le menu "vide" avant même de l'avoir créé -> plantage. On l'affiche quand même
+#     (avec "Gérer les extensions"), et on ignore les mises à jour des modules Halo cachés.
+Replace-Once "chrome\browser\ui\views\extensions\extensions_menu_delegate_desktop.cc" "  if (main_page->GetMenuEntries().empty()) {`n    CloseBubble();" "  // HALO: menu vide (modules Halo caches) : on ne ferme que s'il est deja affiche`n  if (main_page->GetMenuEntries().empty() && bubble_contents_ &&`n      bubble_contents_->GetWidget()) {`n    CloseBubble();"
+Replace-Once "chrome\browser\ui\extensions\extensions_menu_view_model.cc" "  std::optional<int> index = GetActionIndex(action_id);`n  CHECK(index);`n`n  // Notify observers.`n  for (Observer& observer : observers_) {`n    observer.OnActionUpdated(" "  std::optional<int> index = GetActionIndex(action_id);`n  if (!index) {`n    return;  // HALO: module Halo cache du menu`n  }`n`n  // Notify observers.`n  for (Observer& observer : observers_) {`n    observer.OnActionUpdated("
+Replace-Once "chrome\browser\ui\extensions\extensions_menu_view_model.cc" "  // Ignore if the extension already has an active request.`n  if (std::ranges::find(host_access_requests_, extension_id) !=`n      host_access_requests_.end()) {`n    return;`n  }`n`n  AddHostAccessRequest(extension_id);" "  // Ignore if the extension already has an active request.`n  if (std::ranges::find(host_access_requests_, extension_id) !=`n      host_access_requests_.end()) {`n    return;`n  }`n`n  if (!GetActionIndex(extension_id)) {`n    return;  // HALO: module Halo cache du menu`n  }`n`n  AddHostAccessRequest(extension_id);"
 
 # --- Patch 10 : pages internes (Paramètres…) : logo et icône Halo, textes "Chrome" -> "Halo" en français
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
