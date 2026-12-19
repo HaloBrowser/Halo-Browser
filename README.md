@@ -32,7 +32,8 @@ Il faut : Windows 10/11 x64, **Visual Studio 2022** (C++ et SDK Windows), ~150 G
 | 2b | `scripts\02b-patchs.ps1` | normal | quelques s |
 | 3 | `scripts\03-compiler.ps1` (lance aussi l'étape 4) | normal | 2-6 h la 1re fois, puis 5-30 min |
 | 4 | `scripts\04-extensions.ps1` | normal | quelques s (après une modif de `extensions\` ou `boucliers\`) |
-| 5 | `scripts\05-installateur.ps1` | normal | ~15 min → `Halo-setup.exe` |
+| 5 | `scripts\05-installateur.ps1` (lance aussi l'étape 6) | normal | ~15 min → installateur Chromium |
+| 6 | `scripts\06-interface-setup.ps1` | normal | quelques s → `Halo-setup.exe` avec l'interface Halo |
 | ▶ | `lancer-halo.cmd` | double-clic | |
 
 Si PowerShell refuse les scripts : `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
@@ -46,6 +47,7 @@ Chaque script peut être relancé s'il est interrompu ; `02b-patchs.ps1` repart 
 | `extensions/halo-core/` | accueil, panneau Réglages, raccourcis (`!yt`, `!w`…), calculatrice, nettoyage des liens, GPC |
 | `boucliers/` | fenêtre du bouclier et statistiques, ajoutées au moteur uBlock Origin Lite |
 | `vendor/ubol/` | uBlock Origin Lite (non modifié) |
+| `installateur/` | interface de `Halo-setup.exe` (WPF, écrans bienvenue / progression / fin) |
 | `branding/` | icônes Halo |
 | `config/` | options de compilation (`args.gn`), réglages par défaut (`initial_preferences`), identifiants des modules (`keys/ids.json`) |
 

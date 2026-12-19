@@ -31,7 +31,13 @@ $files = @(
   "components\strings\components_strings_fr.xtb",
   "components\search_engines\template_url.cc",
   "chrome\browser\ui\color\chrome_color_mixers.cc",
-  "chrome\browser\ui\startup\infobar_utils.cc"
+  "chrome\browser\ui\startup\infobar_utils.cc",
+  "chrome\browser\ui\toolbar\toolbar_actions_model.cc",
+  "components\content_settings\core\browser\cookie_settings.cc",
+  "chrome\browser\preloading\preloading_prefs.cc",
+  "chrome\browser\net\profile_network_context_service.cc",
+  "chrome\browser\ui\browser_ui_prefs.cc",
+  "chrome\VERSION"
 )
 $ErrorActionPreference = "Continue"
 git checkout -- $files
@@ -53,7 +59,7 @@ Insert-Before "chrome\browser\extensions\component_loader.cc" "#if BUILDFLAG(ENA
   // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core
   if (!should_disable_background_extensions) {
     base::FilePath halo_exe_dir;
-    if (base::PathService::Get(base::DIR_EXE, &halo_exe_dir)) {
+    if (base::PathService::Get(base::DIR_MODULE, &halo_exe_dir)) {
       base::FilePath halo_core =
           halo_exe_dir.Append(FILE_PATH_LITERAL("halo_extensions"))
               .Append(FILE_PATH_LITERAL("halo-core"));
@@ -81,7 +87,7 @@ void HaloPreloadCoreManifest();
 void HaloPreloadCoreManifest() {
   base::FilePath halo_exe_dir;
   if (HaloCoreManifest() ||
-      !base::PathService::Get(base::DIR_EXE, &halo_exe_dir)) {
+      !base::PathService::Get(base::DIR_MODULE, &halo_exe_dir)) {
     return;
   }
   base::FilePath halo_core =
@@ -111,7 +117,7 @@ Insert-Before "chrome\app\chrome_main_delegate.cc" "#if !defined(BUILDING_CHROME
   if (!command_line.HasSwitch(switches::kProcessType)) {
     extensions::HaloPreloadCoreManifest();
     base::FilePath halo_exe_dir;
-    if (base::PathService::Get(base::DIR_EXE, &halo_exe_dir)) {
+    if (base::PathService::Get(base::DIR_MODULE, &halo_exe_dir)) {
       base::FileEnumerator halo_dirs(
           halo_exe_dir.Append(FILE_PATH_LITERAL("halo_extensions")), false,
           base::FileEnumerator::DIRECTORIES);
@@ -340,6 +346,29 @@ Replace-Once "chrome\browser\ui\color\chrome_color_mixers.cc" "#include `"ui/col
 
 # --- Patch 14 : pas de bandeau "Les clés API Google sont manquantes" (Halo n'utilise pas la synchro Google)
 Replace-Once "chrome\browser\ui\startup\infobar_utils.cc" "  if (!google_apis::HasAPIKeyConfigured()) {" "  static const bool kHaloApiKeysInfoBar = false;  // HALO`n  if (kHaloApiKeysInfoBar && !google_apis::HasAPIKeyConfigured()) {"
+
+# --- Patch 15 : pas de bandeaux "lancer Halo au démarrage de Windows", "navigateur par défaut",
+#     "épingler à la barre des tâches" ni "PDF" (réglables dans les paramètres)
+Replace-Once "chrome\browser\ui\startup\infobar_utils.cc" "    startup_launch_manager->MaybeShowInfoBars();" "    static const bool kHaloStartupLaunchInfoBar = false;  // HALO`n    if (kHaloStartupLaunchInfoBar) {`n      startup_launch_manager->MaybeShowInfoBars();`n    }"
+Replace-Once "chrome\browser\ui\startup\infobar_utils.cc" "  if (is_first_run == chrome::startup::IsFirstRun::kNo) {" "  static const bool kHaloDefaultBrowserPrompts = false;  // HALO`n  if (kHaloDefaultBrowserPrompts &&`n      is_first_run == chrome::startup::IsFirstRun::kNo) {"
+
+# --- Patch 16 : bouclier et Réglages Halo toujours épinglés dans la barre, dans tous les profils
+#     (comme le bouclier de Brave : ce ne sont pas des extensions qu'on épingle ou non)
+Replace-Once "chrome\browser\ui\toolbar\toolbar_actions_model.cc" "  return management->GetForcePinnedList().contains(action_id);`n}" "  return management->GetForcePinnedList().contains(action_id) ||`n         action_id == `"imieocpgjlpfkejjgiopifjhndgfnhbd`" ||  // HALO: bouclier`n         action_id == `"miefahhbeccjbcphkajpnohlhmecagdm`";    // HALO: reglages`n}"
+Replace-Once "chrome\browser\ui\toolbar\toolbar_actions_model.cc" "  // TODO(pbos): Make sure that the pinned IDs are pruned from ExtensionPrefs on" "  // HALO: bouclier puis Reglages Halo, toujours en tete des icones epinglees`n  for (const char* halo_id :`n       {`"miefahhbeccjbcphkajpnohlhmecagdm`", `"imieocpgjlpfkejjgiopifjhndgfnhbd`"}) {`n    std::erase(pinned, std::string(halo_id));`n    pinned.insert(pinned.begin(), halo_id);`n  }`n`n  // TODO(pbos): Make sure that the pinned IDs are pruned from ExtensionPrefs on"
+
+# --- Patch 17 : réglages anti-pistage par défaut pour TOUS les profils (pas seulement le premier)
+Replace-Once "components\content_settings\core\browser\cookie_settings.cc" "      static_cast<int>(CookieControlsMode::kIncognitoOnly)," "      static_cast<int>(CookieControlsMode::kBlockThirdParty),  // HALO: cookies tiers bloques"
+Replace-Once "chrome\browser\preloading\preloading_prefs.cc" "      static_cast<int>(NetworkPredictionOptions::kDefault)," "      static_cast<int>(NetworkPredictionOptions::kDisabled),  // HALO: pas de prechargement"
+Replace-Once "chrome\browser\net\profile_network_context_service.cc" "  registry->RegisterBooleanPref(embedder_support::kAlternateErrorPagesEnabled,`n                                true);" "  registry->RegisterBooleanPref(embedder_support::kAlternateErrorPagesEnabled,`n                                false);  // HALO: pas de suggestions Google"
+Replace-Once "chrome\browser\chrome_content_browser_client.cc" "  registry->RegisterBooleanPref(prefs::kEnableHyperlinkAuditing, true);" "  registry->RegisterBooleanPref(prefs::kEnableHyperlinkAuditing, false);  // HALO: pas de ping"
+Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kEnableDoNotTrack, false," "      prefs::kEnableDoNotTrack, true,  // HALO"
+Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyModeEnabled, false," "      prefs::kHttpsOnlyModeEnabled, true,  // HALO: HTTPS automatique"
+
+# --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
+#     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=59"
 
 # --- Patch 10 : pages internes (Paramètres…) : logo et icône Halo, textes "Chrome" -> "Halo" en français
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source

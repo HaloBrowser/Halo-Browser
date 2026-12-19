@@ -1,0 +1,12 @@
+# Clés privées des modules Halo : ne JAMAIS publier
+*.pem
+
+# Téléchargements et fichiers générés (refaits par les scripts)
+vendor/chromium-tmp/
+vendor/dl/
+inutilise/
+
+# Journaux de compilation (contiennent des chemins de ton PC)
+*.log
+log-*.txt
+build-log*.txt

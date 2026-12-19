@@ -17,6 +17,28 @@ const mf = path.join(dst, "manifest.json");
 const m = JSON.parse(fs.readFileSync(mf, "utf8"));
 m.key = JSON.parse(fs.readFileSync(idsFile, "utf8"))["halo-boucliers"].key;
 m.short_name = NAME;
+// Numéro de version unique à chaque build (4e nombre) : sinon Chrome garde l'ancien code du
+// moteur en cache dans les profils existants, et les mises à jour du Bouclier ne s'appliquent pas.
+{
+  const stampFile = path.join(path.dirname(idsFile), "..", "boucliers-build.txt");
+  let last = 0; try { last = parseInt(fs.readFileSync(stampFile, "utf8"), 10) || 0; } catch {}
+  let stamp = Math.floor((Date.now() - Date.UTC(2026, 0, 1)) / 3600000); // heures depuis 2026
+  if (stamp <= last) stamp = last + 1;
+  if (stamp > 65535) throw new Error("numéro de build du Bouclier trop grand");
+  fs.writeFileSync(stampFile, String(stamp) + "\n");
+  m.version = m.version.split(".").slice(0, 3).join(".") + "." + stamp;
+  // Chrome garde le service worker (et ses modules) enregistré tant que son adresse ne change
+  // pas, même si les fichiers changent : nouveau point d'entrée à chaque build.
+  const swName = `js/halo-sw-${stamp}.js`;
+  if (m.background.service_worker.replace(/^\//, "") !== "js/background.js") throw new Error("service worker inattendu");
+  fs.writeFileSync(path.join(dst, swName), "import './background.js'; // HALO: point d'entrée unique par build\n");
+  m.background.service_worker = "/" + swName;
+  const uf = path.join(dst, "js", "utils.js");
+  const re = "const match = /^(\\d+)\\.(\\d+)\\.(\\d+)$/.exec(version);";
+  let u = fs.readFileSync(uf, "utf8");
+  if (!u.includes(re)) throw new Error("utils.js : intFromVersion introuvable");
+  fs.writeFileSync(uf, u.replace(re, "const match = /^(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.\\d+)?$/.exec(version); // HALO: 4e nombre = build"));
+}
 m.author = "Halo (moteur : uBlock Origin Lite, Raymond Hill)";
 // fenêtre du bouclier façon Halo (haloV4\boucliers)
 if (popupDir) {
@@ -67,6 +89,48 @@ if (popupDir) {
   const mm = JSON.parse(fs.readFileSync(mf, "utf8"));
   if (!mm.permissions.includes("declarativeNetRequestFeedback")) mm.permissions.push("declarativeNetRequestFeedback");
   fs.writeFileSync(mf, JSON.stringify(mm, null, 2) + "\n");
+}
+
+// Protection YouTube Halo (boucliers\halo-youtube.js) : ajoutée aux scripts que le moteur
+// enregistre lui-même, pour suivre le mode choisi (Normal/Strict) et l'autorisation par site.
+if (popupDir) {
+  const sf = path.join(dst, "js", "scripting-manager.js");
+  let t = fs.readFileSync(sf, "utf8");
+  const imp = "import { getFilteringModeDetails } from './mode-manager.js';";
+  const call = "        registerToolbarIconToggler(context),\n    ]);";
+  if (!t.includes(imp) || !t.includes(call)) throw new Error("scripting-manager.js : points d'ancrage introuvables");
+  t = t.replace(imp, "import { getFilteringModeDetails, getFilteringMode } from './mode-manager.js';");
+  t = t.replace(call, "        registerToolbarIconToggler(context),\n        registerHaloYouTube(context), // HALO\n    ]);");
+  t += `
+/******************************************************************************/
+
+// HALO : protection YouTube, active en mode Normal (optimal) ou Strict (complete)
+async function registerHaloYouTube(context) {
+    const level = await getFilteringMode('www.youtube.com');
+    if ( level < 2 ) { return; }
+    context.toAdd.push({
+        id: 'halo-youtube',
+        js: [ '/halo-youtube.js' ],
+        matches: [
+            'https://www.youtube.com/*',
+            'https://m.youtube.com/*',
+            'https://music.youtube.com/*',
+            'https://www.youtube-nocookie.com/*',
+        ],
+        allFrames: true,
+        runAt: 'document_start',
+        world: 'MAIN',
+    });
+}
+`;
+  fs.writeFileSync(sf, t);
+  // profils existants : si la protection YouTube n'est pas encore enregistrée, on réenregistre tout
+  const bg = path.join(dst, "js", "background.js");
+  let b = fs.readFileSync(bg, "utf8");
+  const oldStart = "    const scripts = await getRegisteredContentScripts();\n    if ( scripts.length === 0 ) {";
+  if (!b.includes(oldStart)) throw new Error("background.js : start() introuvable");
+  b = b.replace(oldStart, "    const scripts = await getRegisteredContentScripts();\n    if ( scripts.length === 0 || scripts.includes('halo-youtube') === false ) { // HALO");
+  fs.writeFileSync(bg, b);
 }
 
 // icônes : bouclier Halo (actif / désactivé sur le site)

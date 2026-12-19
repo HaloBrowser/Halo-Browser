@@ -15,9 +15,8 @@ $release = "chrome\installer\mini_installer\chrome.release"
 git checkout -- $release
 $lines = New-Object System.Collections.Generic.List[string]
 $lines.Add("#")
-$lines.Add("# HALO: modules Halo (accueil, bouclier) et reglages par defaut, a cote de chrome.exe")
+$lines.Add("# HALO: modules Halo (accueil, bouclier), a cote de chrome.dll (dossier de version)")
 $lines.Add("#")
-$lines.Add("initial_preferences: %(ChromeDir)s\")
 $dirs = @(Get-Item "$out\halo_extensions") + @(Get-ChildItem "$out\halo_extensions" -Directory -Recurse)
 $nFiles = 0
 foreach ($d in $dirs) {
@@ -26,9 +25,9 @@ foreach ($d in $dirs) {
   if ($files.Count -eq 0) { continue }
   $nFiles += $files.Count
   if ($files | Where-Object { $_.Name -notlike '*.*' }) {
-    foreach ($f in $files) { $lines.Add("$rel\$($f.Name): %(ChromeDir)s\$rel\") }
+    foreach ($f in $files) { $lines.Add("$rel\$($f.Name): %(VersionDir)s\$rel\") }
   } else {
-    $lines.Add("$rel\*.*: %(ChromeDir)s\$rel\")
+    $lines.Add("$rel\*.*: %(VersionDir)s\$rel\")
   }
 }
 $t = [IO.File]::ReadAllText("$Src\$release")
@@ -49,9 +48,6 @@ $sw.Stop()
 if ($code) { Write-Host "`nÉchec après $([int]$sw.Elapsed.TotalMinutes) min. Les dernières lignes de $log disent pourquoi." -ForegroundColor Red; exit $code }
 $ErrorActionPreference = "Stop"
 
-# 3. Copie finale, hors du dossier de compilation (toujours sur $Drive, pas sur C:)
-$dist = "$Drive\Halo-installateur"
-New-Item -ItemType Directory -Force $dist | Out-Null
-Copy-Item "$out\mini_installer.exe" "$dist\Halo-setup.exe" -Force
-$mo = [math]::Round((Get-Item "$dist\Halo-setup.exe").Length / 1MB)
-Write-Host "`nTerminé en $([int]$sw.Elapsed.TotalMinutes) min : $dist\Halo-setup.exe ($mo Mo)" -ForegroundColor Green
+# 3. Habillage : interface Halo (bienvenue, progression, "Lancer Halo") -> $Drive\Halo-installateur\Halo-setup.exe
+Write-Host "Installateur Chromium prêt en $([int]$sw.Elapsed.TotalMinutes) min, ajout de l'interface Halo..." -ForegroundColor Cyan
+& "$PSScriptRoot\06-interface-setup.ps1"
