@@ -51,36 +51,36 @@ Etape "Récupération du dépôt GitHub"
 Remove-Item $Travail -Recurse -Force -EA SilentlyContinue
 git clone -q "https://github.com/$Depot.git" "$Travail\depot"
 if ($LASTEXITCODE) { Stop-Publication "impossible de récupérer le dépôt" }
-$depot = "$Travail\depot"
-git -C $depot tag --list $Tag | ForEach-Object { if ($_) { Stop-Publication "la version $Tag existe déjà sur GitHub" } }
+$dossier = "$Travail\depot"  # (≠ $Depot : PowerShell ignore la casse)
+git -C $dossier tag --list $Tag | ForEach-Object { if ($_) { Stop-Publication "la version $Tag existe déjà sur GitHub" } }
 
 Etape "Assemblage du code source"
 # on vide le dépôt (sauf .git) puis on y remet la version actuelle
-Get-ChildItem $depot -Force | Where-Object Name -ne '.git' | Remove-Item -Recurse -Force
+Get-ChildItem $dossier -Force | Where-Object Name -ne '.git' | Remove-Item -Recurse -Force
 foreach ($d in 'boucliers', 'branding', 'config', 'extensions', 'installateur', 'scripts') {
-  Copy-Item (Join-Path $HaloRoot $d) (Join-Path $depot $d) -Recurse
+  Copy-Item (Join-Path $HaloRoot $d) (Join-Path $dossier $d) -Recurse
 }
-New-Item -ItemType Directory -Force "$depot\vendor" | Out-Null
-Copy-Item "$HaloRoot\vendor\ubol" "$depot\vendor\ubol" -Recurse
-Copy-Item "$HaloRoot\lancer-halo.cmd" $depot
-Get-ChildItem "$HaloRoot\github" -Force | Copy-Item -Destination $depot -Force
+New-Item -ItemType Directory -Force "$dossier\vendor" | Out-Null
+Copy-Item "$HaloRoot\vendor\ubol" "$dossier\vendor\ubol" -Recurse
+Copy-Item "$HaloRoot\lancer-halo.cmd" $dossier
+Get-ChildItem "$HaloRoot\github" -Force | Copy-Item -Destination $dossier -Force
 
 Etape "Contrôles de sécurité"
-Get-ChildItem $depot -Recurse -Force -Include *.pem | Remove-Item -Force
-$pem = @(Get-ChildItem $depot -Recurse -Force -Include *.pem, *.key, *.pfx)
+Get-ChildItem $dossier -Recurse -Force -Include *.pem | Remove-Item -Force
+$pem = @(Get-ChildItem $dossier -Recurse -Force -Include *.pem, *.key, *.pfx)
 if ($pem.Count) { Stop-Publication "clé privée trouvée : $($pem[0].FullName)" }
 $motif = [regex]::Escape($env:USERNAME) + '|' + [regex]::Escape($env:USERPROFILE)
-$perso = @(Get-ChildItem $depot -Recurse -File -Force | Where-Object FullName -notlike '*\.git\*' |
+$perso = @(Get-ChildItem $dossier -Recurse -File -Force | Where-Object FullName -notlike '*\.git\*' |
   Select-String -Pattern $motif -List -EA SilentlyContinue)
 if ($perso.Count) { Stop-Publication "données personnelles trouvées dans : $($perso[0].Path)" }
-$gros = @(Get-ChildItem $depot -Recurse -File -Force | Where-Object { $_.Length -gt 50MB -and $_.FullName -notlike '*\.git\*' })
+$gros = @(Get-ChildItem $dossier -Recurse -File -Force | Where-Object { $_.Length -gt 50MB -and $_.FullName -notlike '*\.git\*' })
 if ($gros.Count) { Stop-Publication "fichier trop gros pour le dépôt : $($gros[0].FullName)" }
 Write-Host "Aucune clé privée, aucune donnée personnelle, aucun fichier trop gros."
 
 Etape "Archive .zip du code source (identique au dépôt)"
 $zipDir = "$Travail\zip\halo-browser"
 New-Item -ItemType Directory -Force $zipDir | Out-Null
-Get-ChildItem $depot -Force | Where-Object Name -ne '.git' | Copy-Item -Destination $zipDir -Recurse
+Get-ChildItem $dossier -Force | Where-Object Name -ne '.git' | Copy-Item -Destination $zipDir -Recurse
 Remove-Item $Zip -Force -EA SilentlyContinue
 Push-Location "$Travail\zip"; & $SevenZip a -tzip -mx=7 $Zip 'halo-browser' | Out-Null; Pop-Location
 Write-Host ("{0} ({1} Mo)" -f $Zip, [math]::Round((Get-Item $Zip).Length / 1MB, 1))
@@ -89,20 +89,20 @@ Etape "Commit"
 if ($gh -and -not $Simulation) {
   # identité du commit : le compte GitHub connecté, avec son adresse « noreply » (pas ton e-mail)
   $moi = gh api user | ConvertFrom-Json
-  git -C $depot config user.name $moi.login
-  git -C $depot config user.email "$($moi.id)+$($moi.login)@users.noreply.github.com"
+  git -C $dossier config user.name $moi.login
+  git -C $dossier config user.email "$($moi.id)+$($moi.login)@users.noreply.github.com"
 } else {
-  git -C $depot config user.name 'Halo (simulation)'
-  git -C $depot config user.email 'simulation@invalid'
+  git -C $dossier config user.name 'Halo (simulation)'
+  git -C $dossier config user.email 'simulation@invalid'
 }
-git -C $depot add -A
-git -C $depot -c core.safecrlf=false commit -q -m "Halo $Version"
+git -C $dossier add -A
+git -C $dossier -c core.safecrlf=false commit -q -m "Halo $Version"
 if ($LASTEXITCODE) { Write-Host "Rien de nouveau dans le code source." -ForegroundColor Yellow }
-git -C $depot --no-pager show --stat --format='%s' HEAD | Select-Object -Last 1
+git -C $dossier --no-pager show --stat --format='%s' HEAD | Select-Object -Last 1
 
 if ($Simulation) {
   Etape "SIMULATION : rien n'a été publié"
-  Write-Host "Dépôt préparé dans : $depot"
+  Write-Host "Dépôt préparé dans : $dossier"
   Write-Host "Release prévue      : $Tag « Halo $Version »"
   Write-Host "Fichiers joints     : $Setup, $Zip"
   Write-Host "Description         : $Notes"
@@ -110,7 +110,7 @@ if ($Simulation) {
 }
 
 Etape "Envoi du code source sur GitHub"
-git -C $depot push -q origin HEAD
+git -C $dossier push -q origin HEAD
 if ($LASTEXITCODE) { Stop-Publication "l'envoi du code a échoué" }
 
 Etape "Création de la Release $Tag"
