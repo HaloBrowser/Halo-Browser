@@ -44,4 +44,20 @@ export default async function ({ open, result, run, sleep }) {
     result("Aucun Chrome / Chromium affiché", bad.length === 0, bad.length ? bad.slice(0, 6).join(" | ") : pages.length + " pages vérifiées");
     result("Fonctions Google masquées", gone.length === 0, gone.length ? gone.slice(0, 6).join(" | ") : "Services Google, IA, Gemini, Wallet : absents");
   });
+
+  // ---------- l'accueil ouvert suit le thème choisi ailleurs (Réglages Halo), sans recharger ----------
+  await run("Accueil suit le thème en direct", async () => {
+    const CORE = "miefahhbeccjbcphkajpnohlhmecagdm";
+    const home = await open(`chrome-extension://${CORE}/home.html`); await sleep(2000);
+    const panel = await open(`chrome-extension://${CORE}/panel.html`); await sleep(1500);
+    const lire = () => home.ev(`getComputedStyle(document.body).backgroundColor`);
+    const avant = await lire();
+    await panel.ev(`chrome.storage.local.set({ theme: "foret" })`); await sleep(1000);
+    const foret = await lire();
+    await panel.ev(`chrome.storage.local.set({ theme: "neon" })`); await sleep(1000);
+    const neon = await lire();
+    await panel.close(); await home.close();
+    // Forêt : fond #07130c = rgb(7, 19, 12) ; Néon : #0d0b1e = rgb(13, 11, 30)
+    result("Accueil suit le thème en direct", foret === "rgb(7, 19, 12)" && neon === "rgb(13, 11, 30)", `avant ${avant}, forêt ${foret}, néon ${neon}`);
+  });
 }

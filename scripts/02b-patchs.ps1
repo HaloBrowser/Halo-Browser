@@ -514,8 +514,8 @@ Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyMod
 
 # --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
 #     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
-#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63 ; 1.0.6 = .64
-Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=64"
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63 ; 1.0.6 = .64 ; 1.0.7 = .65
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=65"
 
 # --- Patch 19 : menu "pièce de puzzle" sans crash quand il ne contient que les modules Halo (cachés, Patch 2).
 #     Chromium refermait le menu "vide" avant même de l'avoir créé -> plantage. On l'affiche quand même

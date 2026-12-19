@@ -26,6 +26,8 @@ for (const [k, t] of Object.entries(THEMES)) {
 $("themeBtn").onclick = e => { e.stopPropagation(); $("themes").classList.toggle("open"); };
 document.addEventListener("click", e => { if (!$("themes").contains(e.target)) $("themes").classList.remove("open"); });
 chrome.storage.local.get("theme").then(({ theme }) => applyTheme(theme || "neon"));
+// thème changé ailleurs (Réglages Halo, autre onglet) : l'accueil suit tout de suite
+chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.theme) applyTheme(c.theme.newValue); });
 
 // ---------- Horloge et salutation ----------
 function tick() {
