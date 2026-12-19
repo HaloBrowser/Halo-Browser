@@ -48,7 +48,12 @@ Add-Type -Namespace HaloTest -Name U -ReferencedAssemblies System.Drawing -Membe
 [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);
 [DllImport("user32.dll")] public static extern bool GetCursorPos(out System.Drawing.Point p);
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 '@
+function Get-Mix([int]$a, [int]$b, [double]$t) {   # comme color_utils::AlphaBlend(b, a, t)
+  $r = 0; foreach ($sh in 16, 8, 0) { $ca = ($a -shr $sh) -band 255; $cb = ($b -shr $sh) -band 255; $r = $r -bor ([int][math]::Round($cb * $t + $ca * (1 - $t)) -shl $sh) }; $r
+}
+function Get-Ecart([int]$a, [int]$b) { $m = 0; foreach ($sh in 16, 8, 0) { $m = [math]::Max($m, [math]::Abs((($a -shr $sh) -band 255) - (($b -shr $sh) -band 255))) }; $m }
 $root = [Windows.Automation.AutomationElement]::RootElement
 $win = $null
 foreach ($id in (Get-TestProcess | Where-Object { $_.CommandLine -notlike '*--type=*' }).ProcessId) {
@@ -64,6 +69,27 @@ if (-not $win) {
   $bouclier = [bool]($noms | Where-Object { $_ -like 'Boucliers Halo*' })
   $reglages = [bool]($noms | Where-Object { $_ -like 'Réglages Halo*' })
   Add-Resultat 'Icônes épinglées' ($bouclier -and $reglages) "Bouclier=$bouclier Réglages=$reglages"
+  # ---------- la barre du haut suit le thème Halo (Patch 13) : couleur réelle à l'écran ----------
+  [void][HaloTest.U]::SetProcessDPIAware()
+  $themes = @{ rouge = @('14070a', 'ff2d55'); clair = @('ffffff', '5b5bd6'); neon = @('0d0b1e', '7c5cff') }
+  $rel = $btns | Where-Object { $_.Current.Name -eq 'Actualiser' } | Select-Object -First 1
+  $okTheme = $true; $det = @()
+  foreach ($th in 'rouge', 'clair', 'neon') {
+    $ErrorActionPreference = 'Continue'; & $node "$PSScriptRoot\tests\set-theme.mjs" $Port $th 2>$null | Out-Null; $ErrorActionPreference = 'Stop'
+    [void][HaloTest.U]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle); Start-Sleep 2
+    $wr = $win.Current.BoundingRectangle; $rr = $rel.Current.BoundingRectangle
+    $y = [int]($rr.Y + $rr.Height / 2); $x0 = [int]($rr.Right + 2); $w = [int]($wr.Right - 300 - $x0)
+    $bmp = New-Object System.Drawing.Bitmap $w, 1
+    $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x0, $y, 0, 0, $bmp.Size); $g.Dispose()
+    $compte = @{}; for ($i = 0; $i -lt $w; $i++) { $c = $bmp.GetPixel($i, 0).ToArgb() -band 0xFFFFFF; $compte[$c]++ }
+    $bmp.Dispose()
+    $mode = ($compte.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key
+    $page = [Convert]::ToInt32($themes[$th][0], 16); $a1 = [Convert]::ToInt32($themes[$th][1], 16)
+    $attendus = @($page, (Get-Mix $page $a1 0.09))   # fond de la barre d'adresse ou de la barre d'outils
+    $proche = [bool]($attendus | Where-Object { (Get-Ecart $_ $mode) -le 12 })
+    $okTheme = $okTheme -and $proche; $det += ('{0}={1:x6}' -f $th, $mode)
+  }
+  Add-Resultat 'Barre du haut suit le thème' $okTheme ($det -join ' ')
   $ext = $btns | Where-Object { $_.Current.Name -match 'Extensions' } | Select-Object -First 1
   if (-not $ext) { Add-Resultat 'Menu Extensions' $false 'bouton introuvable' }
   else {

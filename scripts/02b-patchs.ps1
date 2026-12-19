@@ -56,6 +56,8 @@ $files = @(
   "chrome\browser\resources\settings\autofill_page\autofill_page_v2.html.ts",
   "chrome\browser\resources\settings\appearance_page\appearance_page.ts",
   "chrome\browser\resources\history\app.ts",
+  "chrome\browser\prefs\browser_prefs.cc",
+  "extensions\browser\api\storage\storage_frontend.cc",
   "components\strings\components_chromium_strings_fr.xtb",
   "components\strings\components_chromium_strings_fr-CA.xtb"
 )
@@ -300,27 +302,76 @@ Replace-Once "components\search_engines\template_url.cc" "        if (searchbox_
 Replace-Once "components\search_engines\template_url.cc" "        if (!source_param.empty()) {" "        static const bool kHaloNoSource = true;  // HALO: pas de source=chrome.ob`n        if (!source_param.empty() && !kHaloNoSource) {"
 Replace-Once "components\search_engines\template_url.cc" "          HandleReplacement(`"oq`", original_query, replacement, &url);" "          static const bool kHaloNoOq = true;  // HALO: pas de oq=`n          if (!kHaloNoOq) {`n            HandleReplacement(`"oq`", original_query, replacement, &url);`n          }"
 
-# --- Patch 13 : barre du haut au style Halo (néon violet / cyan, comme le menu Réglages)
-#     Mélangeur de couleurs appliqué en dernier, en mode sombre, sans thème choisi par l'utilisateur.
+# --- Patch 13 : barre du haut au style Halo : suit le thème choisi dans Réglages Halo / l'accueil
+#     (Néon, Cyber rouge, Océan, Forêt, Sunset, Noir, Clair). Le module Halo écrit le thème dans son
+#     stockage ; storage_frontend.cc prévient le navigateur (component_loader.cc), qui le garde dans
+#     « halo.theme » (Local State) et redessine. Couleurs = THEMES de extensions\halo-core\shields.js.
 Insert-Before "chrome\browser\ui\color\chrome_color_mixers.cc" "void AddChromeColorMixers(ui::ColorProvider* provider," @'
-// HALO: style "neon" de la barre du haut (onglets, barre d'adresse, boutons)
+// HALO: couleurs de la barre du haut selon le theme Halo (halo-core/shields.js, THEMES)
+struct HaloPalette {
+  const char* id;
+  SkColor page;  // fond
+  SkColor a1;    // accent 1
+  SkColor a2;    // accent 2 (icones)
+  SkColor fg;    // texte
+};
+constexpr HaloPalette kHaloPalettes[] = {
+    {"neon", SkColorSetRGB(0x0D, 0x0B, 0x1E), SkColorSetRGB(0x7C, 0x5C, 0xFF),
+     SkColorSetRGB(0x00, 0xE5, 0xFF), SkColorSetRGB(0xEE, 0xEC, 0xFF)},
+    {"rouge", SkColorSetRGB(0x14, 0x07, 0x0A), SkColorSetRGB(0xFF, 0x2D, 0x55),
+     SkColorSetRGB(0xFF, 0x9F, 0x0A), SkColorSetRGB(0xF5, 0xEA, 0xEA)},
+    {"ocean", SkColorSetRGB(0x06, 0x14, 0x1F), SkColorSetRGB(0x0A, 0x84, 0xFF),
+     SkColorSetRGB(0x30, 0xD5, 0xC8), SkColorSetRGB(0xE6, 0xF2, 0xFF)},
+    {"foret", SkColorSetRGB(0x07, 0x13, 0x0C), SkColorSetRGB(0x34, 0xC7, 0x59),
+     SkColorSetRGB(0xA3, 0xE6, 0x35), SkColorSetRGB(0xE8, 0xF5, 0xEC)},
+    {"sunset", SkColorSetRGB(0x1A, 0x0A, 0x1F), SkColorSetRGB(0xFF, 0x5F, 0xA2),
+     SkColorSetRGB(0xFF, 0xB8, 0x6C), SkColorSetRGB(0xFB, 0xEA, 0xF3)},
+    {"noir", SkColorSetRGB(0x0A, 0x0A, 0x0A), SkColorSetRGB(0x8A, 0x8A, 0x8A),
+     SkColorSetRGB(0xDD, 0xDD, 0xDD), SkColorSetRGB(0xEE, 0xEE, 0xEE)},
+    {"clair", SkColorSetRGB(0xFF, 0xFF, 0xFF), SkColorSetRGB(0x5B, 0x5B, 0xD6),
+     SkColorSetRGB(0x0E, 0xA5, 0xE9), SkColorSetRGB(0x1B, 0x1B, 0x2F)},
+};
+
+static const HaloPalette& HaloCurrentPalette() {
+  if (g_browser_process && g_browser_process->local_state()) {
+    const std::string& id =
+        g_browser_process->local_state()->GetString("halo.theme");
+    for (const HaloPalette& p : kHaloPalettes) {
+      if (id == p.id) {
+        return p;
+      }
+    }
+  }
+  return kHaloPalettes[0];
+}
+
 static void AddHaloColorMixer(ui::ColorProvider* provider,
                               const ui::ColorProviderKey& key) {
-  if (key.color_mode != ui::ColorProviderKey::ColorMode::kDark ||
-      key.custom_theme) {
+  if (key.custom_theme) {
     return;
   }
-  const SkColor kFrame = SkColorSetRGB(0x0B, 0x09, 0x1C);
-  const SkColor kFrameInactive = SkColorSetRGB(0x12, 0x0F, 0x26);
-  const SkColor kBar = SkColorSetRGB(0x17, 0x12, 0x30);
-  const SkColor kWell = SkColorSetRGB(0x0B, 0x09, 0x1C);
-  const SkColor kWellHover = SkColorSetRGB(0x13, 0x0F, 0x2C);
-  const SkColor kViolet = SkColorSetRGB(0x7C, 0x5C, 0xFF);
-  const SkColor kCyan = SkColorSetRGB(0x00, 0xE5, 0xFF);
-  const SkColor kCyanSoft = SkColorSetRGB(0x8F, 0xF4, 0xFF);
-  const SkColor kText = SkColorSetRGB(0xEE, 0xEC, 0xFF);
-  const SkColor kTextDim = SkColorSetRGB(0xA9, 0x9F, 0xD6);
-  const SkColor kLine = SkColorSetRGB(0x2A, 0x21, 0x55);
+  const HaloPalette& p = HaloCurrentPalette();
+  const bool halo_dark = color_utils::IsDark(p.page);
+  // theme sombre en mode sombre, theme clair en mode clair (sinon : couleurs de Chromium)
+  if (halo_dark !=
+      (key.color_mode == ui::ColorProviderKey::ColorMode::kDark)) {
+    return;
+  }
+  // t = part de la couleur b dans le melange de a et b
+  auto mix = [](SkColor a, SkColor b, float t) {
+    return color_utils::AlphaBlend(b, a, t);
+  };
+  const SkColor kFrame = p.page;
+  const SkColor kFrameInactive = mix(p.page, p.a1, 0.04f);
+  const SkColor kBar = mix(p.page, p.a1, 0.09f);
+  const SkColor kWell = p.page;
+  const SkColor kWellHover = mix(p.page, p.a1, 0.05f);
+  const SkColor kViolet = p.a1;
+  const SkColor kCyan = p.a2;
+  const SkColor kCyanSoft = mix(p.a2, halo_dark ? SK_ColorWHITE : SK_ColorBLACK, 0.45f);
+  const SkColor kText = p.fg;
+  const SkColor kTextDim = mix(mix(p.fg, p.a1, 0.3f), p.page, 0.25f);
+  const SkColor kLine = mix(p.page, p.a1, 0.22f);
 
   ui::ColorMixer& mixer = provider->AddMixer();
   mixer[ui::kColorFrameActive] = {kFrame};
@@ -349,9 +400,9 @@ static void AddHaloColorMixer(ui::ColorProvider* provider,
   mixer[kColorBookmarkBarBackground] = {kBar};
   mixer[kColorBookmarkBarForeground] = {kText};
   mixer[kColorBookmarkButtonIcon] = {kCyan};
-  mixer[kColorOmniboxResultsBackground] = {SkColorSetRGB(0x14, 0x10, 0x30)};
-  mixer[kColorOmniboxResultsBackgroundHovered] = {SkColorSetRGB(0x21, 0x1A, 0x48)};
-  mixer[kColorOmniboxResultsBackgroundSelected] = {SkColorSetRGB(0x2B, 0x21, 0x60)};
+  mixer[kColorOmniboxResultsBackground] = {mix(p.page, p.a1, 0.06f)};
+  mixer[kColorOmniboxResultsBackgroundHovered] = {mix(p.page, p.a1, 0.14f)};
+  mixer[kColorOmniboxResultsBackgroundSelected] = {mix(p.page, p.a1, 0.2f)};
   mixer[kColorOmniboxResultsIcon] = {kCyan};
   mixer[kColorOmniboxResultsFocusIndicator] = {kCyan};
   mixer[ui::kColorFocusableBorderFocused] = {kCyan};
@@ -362,7 +413,83 @@ static void AddHaloColorMixer(ui::ColorProvider* provider,
 
 '@
 Replace-Once "chrome\browser\ui\color\chrome_color_mixers.cc" "  AddNativeChromeColorMixer(provider, key);`n" "  AddNativeChromeColorMixer(provider, key);`n  AddHaloColorMixer(provider, key);  // HALO`n"
-Replace-Once "chrome\browser\ui\color\chrome_color_mixers.cc" "#include `"ui/color/color_provider_utils.h`"" "#include `"chrome/browser/ui/color/chrome_color_id.h`"`n#include `"third_party/skia/include/core/SkColor.h`"`n#include `"ui/color/color_id.h`"`n#include `"ui/color/color_mixer.h`"`n#include `"ui/color/color_provider.h`"`n#include `"ui/color/color_provider_key.h`"`n#include `"ui/color/color_recipe.h`"`n#include `"ui/color/color_provider_utils.h`""
+Replace-Once "chrome\browser\ui\color\chrome_color_mixers.cc" "#include `"ui/color/color_provider_utils.h`"" "#include `"chrome/browser/browser_process.h`"`n#include `"chrome/browser/ui/color/chrome_color_id.h`"`n#include `"components/prefs/pref_service.h`"`n#include `"third_party/skia/include/core/SkColor.h`"`n#include `"ui/color/color_id.h`"`n#include `"ui/color/color_mixer.h`"`n#include `"ui/color/color_provider.h`"`n#include `"ui/color/color_provider_key.h`"`n#include `"ui/color/color_recipe.h`"`n#include `"ui/gfx/color_utils.h`"`n#include `"ui/color/color_provider_utils.h`""
+#     a) le thème choisi, gardé pour tout le navigateur (Local State)
+Replace-Once "chrome\browser\prefs\browser_prefs.cc" "void RegisterLocalState(PrefRegistrySimple* registry) {`n" "void RegisterLocalState(PrefRegistrySimple* registry) {`n  registry->RegisterStringPref(`"halo.theme`", `"neon`");  // HALO: Patch 13`n"
+#     b) le module Halo change de thème (clé « theme », ou « barTheme » écrite à chaque démarrage)
+Insert-Before "extensions\browser\api\storage\storage_frontend.cc" "void StorageFrontend::OnSettingsChanged(" @'
+// HALO: appele quand le module Halo change de theme (branche par component_loader.cc)
+base::RepeatingCallback<void(content::BrowserContext*, const std::string&)>&
+HaloThemeChangedCallback();
+base::RepeatingCallback<void(content::BrowserContext*, const std::string&)>&
+HaloThemeChangedCallback() {
+  static base::NoDestructor<base::RepeatingCallback<void(
+      content::BrowserContext*, const std::string&)>>
+      halo_callback;
+  return *halo_callback;
+}
+
+'@
+Replace-Once "extensions\browser\api\storage\storage_frontend.cc" "  DCHECK_CURRENTLY_ON(BrowserThread::UI);`n  TRACE_EVENT1(`"browser`", `"StorageFrontend::OnSettingsChanged`", `"extension_id`",`n               extension_id);`n" @'
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  TRACE_EVENT1("browser", "StorageFrontend::OnSettingsChanged", "extension_id",
+               extension_id);
+
+  // HALO: theme de la barre du haut
+  if (extension_id == "miefahhbeccjbcphkajpnohlhmecagdm" &&
+      storage_area == StorageAreaNamespace::kLocal && changes.is_dict() &&
+      HaloThemeChangedCallback()) {
+    const auto& halo_changes = changes.GetDict();
+    std::string halo_theme;
+    if (const std::string* v =
+            halo_changes.FindStringByDottedPath("theme.newValue")) {
+      halo_theme = *v;
+    }
+    if (const std::string* v =
+            halo_changes.FindStringByDottedPath("barTheme.newValue.t")) {
+      halo_theme = *v;
+    }
+    if (!halo_theme.empty()) {
+      HaloThemeChangedCallback().Run(browser_context_, halo_theme);
+    }
+  }
+'@
+$f = "extensions\browser\api\storage\storage_frontend.cc"
+$t = Read-Src $f
+Write-Src $f $t.Replace('#include "extensions/browser/event_router.h"', "#include `"base/functional/callback.h`"`n#include `"base/no_destructor.h`"`n#include `"extensions/browser/event_router.h`"")
+#     c) le navigateur applique le thème : couleurs redessinées, mode clair pour « Clair », sombre sinon
+Insert-Before "chrome\browser\extensions\component_loader.cc" "ExtensionId ComponentLoader::AddOrReplace(const base::FilePath& path) {" @'
+// HALO: storage_frontend.cc
+base::RepeatingCallback<void(content::BrowserContext*, const std::string&)>&
+HaloThemeChangedCallback();
+
+// HALO: le theme choisi dans le module Halo s'applique aussi a la barre du haut
+static void HaloApplyTheme(content::BrowserContext* context,
+                           const std::string& theme) {
+  PrefService* local_state =
+      g_browser_process ? g_browser_process->local_state() : nullptr;
+  if (!local_state || theme.size() > 16) {
+    return;
+  }
+  if (local_state->GetString("halo.theme") == theme) {
+    return;  // deja applique (ecriture a chaque demarrage)
+  }
+  local_state->SetString("halo.theme", theme);
+  Profile* profile = Profile::FromBrowserContext(context)->GetOriginalProfile();
+  if (ThemeService* theme_service = ThemeServiceFactory::GetForProfile(profile)) {
+    theme_service->SetBrowserColorScheme(
+        theme == "clair" ? ThemeService::BrowserColorScheme::kLight
+                         : ThemeService::BrowserColorScheme::kDark);
+  }
+  ui::ColorProviderManager::Get().ResetColorProviderCache();
+  ui::NativeTheme::GetInstanceForNativeUi()->NotifyOnNativeThemeUpdated();
+}
+
+'@
+Replace-Once "chrome\browser\extensions\component_loader.cc" "  // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core`n" "  // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core`n  HaloThemeChangedCallback() = base::BindRepeating(&HaloApplyTheme);`n"
+$f = "chrome\browser\extensions\component_loader.cc"
+$t = Read-Src $f
+Write-Src $f $t.Replace('#include "chrome/browser/profiles/profile.h"', "#include `"chrome/browser/profiles/profile.h`"`n#include `"chrome/browser/themes/theme_service.h`"`n#include `"chrome/browser/themes/theme_service_factory.h`"`n#include `"components/prefs/pref_service.h`"`n#include `"ui/color/color_provider_manager.h`"`n#include `"ui/native_theme/native_theme.h`"")
 
 # --- Patch 14 : pas de bandeau "Les clés API Google sont manquantes" (Halo n'utilise pas la synchro Google)
 Replace-Once "chrome\browser\ui\startup\infobar_utils.cc" "  if (!google_apis::HasAPIKeyConfigured()) {" "  static const bool kHaloApiKeysInfoBar = false;  // HALO`n  if (kHaloApiKeysInfoBar && !google_apis::HasAPIKeyConfigured()) {"
@@ -387,8 +514,8 @@ Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyMod
 
 # --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
 #     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
-#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63
-Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=63"
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63 ; 1.0.6 = .64
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=64"
 
 # --- Patch 19 : menu "pièce de puzzle" sans crash quand il ne contient que les modules Halo (cachés, Patch 2).
 #     Chromium refermait le menu "vide" avant même de l'avoir créé -> plantage. On l'affiche quand même

@@ -77,6 +77,15 @@ chrome.runtime.onStartup.addListener(installRules);
 chrome.runtime.onInstalled.addListener(syncAntiFp);
 chrome.runtime.onStartup.addListener(syncAntiFp);
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.antiFp) syncAntiFp(); });
+
+// Thème de la barre du haut (Patch 13) : le navigateur suit la clé « theme » quand on la change ;
+// à chaque démarrage on la lui redonne (clé « barTheme », qui change toujours).
+const syncBarTheme = async () => {
+  const { theme } = await chrome.storage.local.get("theme");
+  await chrome.storage.local.set({ barTheme: { t: theme || "neon", at: Date.now() } });
+};
+chrome.runtime.onInstalled.addListener(syncBarTheme);
+chrome.runtime.onStartup.addListener(syncBarTheme);
 syncAntiFp();
 // réglages changés dans le panneau -> règles mises à jour
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && (c.cleanUrls || c.gpc)) installRules(); });
