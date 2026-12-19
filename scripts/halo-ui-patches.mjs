@@ -42,10 +42,30 @@ write("ui/webui/resources/images/chrome_logo_dark.svg",
 
 // ---------- 3. textes français : "Chrome" -> "Halo" (sauf noms réels : Chrome Web Store, ChromeOS…) ----------
 const KEEP = /(?<![\w-])Chrome(?![\w-])(?! Web Store| OS| for Testing| Enterprise| Remote Desktop)/g;
-for (const f of ["chrome/app/resources/generated_resources_fr.xtb", "components/strings/components_strings_fr.xtb"]) {
+// + "Chromium" -> "Halo" (sauf la mention légale "The Chromium Authors"), "Google Halo" -> "Halo",
+//   gestionnaire de mots de passe "de Google" -> "Halo" (il est local : pas de compte Google dans Halo)
+const CHROMIUM = /(?<![\w-])Chromium(?![\w-])(?! Authors)/g;
+const FILES = ["chrome/app/resources/generated_resources_fr.xtb", "components/strings/components_strings_fr.xtb",
+  "chrome/app/resources/generated_resources_fr-CA.xtb", "components/strings/components_strings_fr-CA.xtb",
+  "chrome/app/resources/chromium_strings_fr.xtb", "chrome/app/resources/chromium_strings_fr-CA.xtb",
+  "components/strings/components_chromium_strings_fr.xtb", "components/strings/components_chromium_strings_fr-CA.xtb"];
+for (const f of FILES) {
   let t = read(f), c = 0;
+  // À propos : « fonctionne grâce au projet Open Source <lien>Chromium</lien> » -> « grâce à des projets <lien>Open Source</lien> »
+  // (le lien et la page des licences, obligatoires, restent)
+  t = t.replace(/(<translation id="\d+">)[^<]*fonctionne grâce au projet Open Source (<ph name="BEGIN_LINK_CHROMIUM" \/>)Chromium(<ph name="END_LINK_CHROMIUM" \/>)/g,
+    (m, a, l1, l2) => (c++, a + "Halo fonctionne grâce à des projets " + l1 + "Open Source" + l2));
+  // exemples et titres : sans Google
+  t = t.replace(/(<translation id="\d+">)([^<]*\[\*\.\]google\.com[\s\S]*?)(<\/translation>)/g, (m, a, body, b) => (c++, a + body.replace(/google\.com/g, "exemple.com") + b));
+  t = t.replace(/>Services Google</g, () => (c++, ">Services en ligne<"))
+    .replace(/>Autres services Google</g, () => (c++, ">Autres services<"))
+    .replace(/>Services Google associés</g, () => (c++, ">Services associés<"))
+    .replace(/>Paramètres des services Google</g, () => (c++, ">Paramètres du profil<"));
   t = t.replace(/(<translation id="\d+">)([\s\S]*?)(<\/translation>)/g, (m, a, body, b) =>
-    a + body.replace(KEEP, () => (c++, "Halo")) + b);
+    a + body.replace(KEEP, () => (c++, "Halo")).replace(CHROMIUM, () => (c++, "Halo"))
+      .replace(/Google Halo/g, () => (c++, "Halo"))
+      .replace(/[Gg]estionnaire de mots de passe (de )?Google/g, w => (c++, w[0] + "estionnaire de mots de passe Halo"))
+      .replace(/Halo fonctionne grâce au projet Open Source Halo et à d'autres logiciels /g, () => (c++, "Halo fonctionne grâce à des logiciels ")) + b);
   // "Google et vous" (Paramètres) -> "Vous et Halo"
   t = t.replace(/>Google et vous</g, () => (c++, ">Vous et Halo<"));
   write(f, t);

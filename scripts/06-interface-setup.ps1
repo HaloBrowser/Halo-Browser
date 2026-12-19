@@ -1,4 +1,5 @@
 ﻿# Halo V4 - étape 6 : Halo-setup.exe avec une vraie interface (bienvenue, progression, "Lancer Halo")
+# + mise à jour automatique depuis GitHub (installateur\HaloMaj.cs)
 # Compile installateur\HaloSetup.cs (WPF, compilateur .NET Framework présent sur tout Windows) puis
 # colle à la fin l'installateur Chromium (out\Halo\mini_installer.exe, fait par 05-installateur.ps1).
 # Résultat : un seul fichier, $Drive\Halo-installateur\Halo-setup.exe
@@ -22,10 +23,11 @@ $cs = [IO.File]::ReadAllText("$HaloRoot\installateur\HaloSetup.cs").Replace("@@V
 $prefs = [IO.File]::ReadAllText("$HaloRoot\config\initial_preferences").Replace('"', '""')
 $cs = $cs.Replace("@@PREFS@@", $prefs)
 [IO.File]::WriteAllText("$work\HaloSetup.cs", $cs, (New-Object Text.UTF8Encoding($true)))
+Copy-Item "$HaloRoot\installateur\HaloMaj.cs" "$work\HaloMaj.cs" -Force   # mise à jour automatique
 $ui = "$work\HaloSetupUI.exe"
 & $csc /nologo /target:winexe /optimize+ /codepage:65001 "/out:$ui" "/win32icon:$HaloRoot\branding\icon.ico" `
   "/r:$fw\WPF\PresentationFramework.dll" "/r:$fw\WPF\PresentationCore.dll" "/r:$fw\WPF\WindowsBase.dll" `
-  "/r:$fw\System.Xaml.dll" "/r:$fw\System.Drawing.dll" "$work\HaloSetup.cs"
+  "/r:$fw\System.Xaml.dll" "/r:$fw\System.Drawing.dll" "/r:$fw\System.Web.Extensions.dll" "$work\HaloSetup.cs" "$work\HaloMaj.cs"
 if ($LASTEXITCODE) { throw "La compilation de l'interface a échoué" }
 
 # 2. Un seul fichier : interface + installateur Chromium + (taille, "HALOPAY1")

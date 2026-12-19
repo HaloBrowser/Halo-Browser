@@ -112,5 +112,7 @@ await run("YouTube", async () => {
 // ---------- 3. Tests ajoutés par les nouvelles fonctions ----------
 const extra = await import("./halo-tests-vie-privee.mjs").catch(e => (result("Chargement des tests vie privée", false, e.message), null));
 if (extra) await extra.default({ open, result, run, sleep, B, CORE });
+const marque = await import("./halo-tests-marque.mjs").catch(e => (result("Chargement des tests de marque", false, e.message), null));
+if (marque) await marque.default({ open, result, run, sleep, B, CORE });
 
 process.exit(0);

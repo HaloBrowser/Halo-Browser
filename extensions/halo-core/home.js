@@ -150,7 +150,8 @@ async function updateBanner() {
   const { updLater } = await chrome.storage.local.get("updLater");
   if (updLater && updLater.v === u.latest && Date.now() < updLater.until) return;
   const b = document.createElement("b"); b.textContent = "Halo " + u.latest;
-  $("updText").replaceChildren(b, " est disponible");
+  // Depuis la 1.0.5, Halo s'installe tout seul (tâche « Halo - mise a jour ») : il suffit de le redémarrer.
+  $("updText").replaceChildren(b, " est disponible : elle s'installe toute seule, redémarre Halo pour l'avoir");
   $("updGo").href = u.url;
   $("upd").hidden = false;
   $("updX").onclick = () => {

@@ -43,7 +43,21 @@ $files = @(
   "net\dns\public\doh_provider_entry.cc",
   "chrome\browser\net\stub_resolver_config_reader.cc",
   "chrome\browser\permissions\quiet_notification_permission_ui_state.cc",
-  "components\privacy_sandbox\privacy_sandbox_prefs.cc"
+  "components\privacy_sandbox\privacy_sandbox_prefs.cc",
+  "components\signin\internal\identity_manager\primary_account_manager.cc",
+  "chrome\browser\ui\webui\settings\settings_ui.cc",
+  "components\search_engines\template_url_starter_pack_data.cc",
+  "chrome\app\resources\generated_resources_fr-CA.xtb",
+  "components\strings\components_strings_fr-CA.xtb",
+  "chrome\browser\ui\webui\settings\search_engines_handler.cc",
+  "chrome\browser\resources\settings\privacy_page\security\security_page.html.ts",
+  "chrome\browser\resources\settings\clear_browsing_data_dialog\clear_browsing_data_dialog.html.ts",
+  "chrome\browser\resources\settings\autofill_page\autofill_page.html.ts",
+  "chrome\browser\resources\settings\autofill_page\autofill_page_v2.html.ts",
+  "chrome\browser\resources\settings\appearance_page\appearance_page.ts",
+  "chrome\browser\resources\history\app.ts",
+  "components\strings\components_chromium_strings_fr.xtb",
+  "components\strings\components_chromium_strings_fr-CA.xtb"
 )
 $ErrorActionPreference = "Continue"
 git checkout -- $files
@@ -373,8 +387,8 @@ Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyMod
 
 # --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
 #     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
-#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62
-Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=62"
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=63"
 
 # --- Patch 19 : menu "pièce de puzzle" sans crash quand il ne contient que les modules Halo (cachés, Patch 2).
 #     Chromium refermait le menu "vide" avant même de l'avoir créé -> plantage. On l'affiche quand même
@@ -402,6 +416,51 @@ Replace-Once "chrome\browser\permissions\quiet_notification_permission_ui_state.
 #  d) Pub intégrée à Chrome (« Privacy Sandbox ») : sujets, enchères et mesure des pubs restent
 #     coupés (valeurs par défaut) ; on coupe aussi le partage entre « sites associés ».
 Replace-Once "components\privacy_sandbox\privacy_sandbox_prefs.cc" "      prefs::kPrivacySandboxRelatedWebsiteSetsEnabled, true," "      prefs::kPrivacySandboxRelatedWebsiteSetsEnabled, false,  // HALO"
+
+# --- Patch 21 : pas de fonctions Google dans l'interface (1.0.5), comme Brave :
+#     a) pas de connexion au compte Google dans le navigateur (synchro, « Services Google », menu du profil) ;
+#        la connexion aux sites Google (Gmail, YouTube…) marche toujours normalement
+Replace-Once "components\signin\internal\identity_manager\primary_account_manager.cc" "  registry->RegisterBooleanPref(prefs::kSigninAllowed, true);" "  registry->RegisterBooleanPref(prefs::kSigninAllowed, false);  // HALO: pas de compte Google dans le navigateur"
+#     b) pas de page « IA dans Halo » (Gemini, Mode IA… : services Google)
+Replace-Once "chrome\browser\ui\webui\settings\settings_ui.cc" "  html_source->AddBoolean(`"showAiPage`", !ai_settings_section.empty() ||`n                                            show_ai_features_section ||`n                                            enable_ai_mode_search);" "  html_source->AddBoolean(`"showAiPage`", false);  // HALO"
+Replace-Once "chrome\browser\ui\webui\settings\settings_ui.cc" "    update.Set(`"showAiPage`", true);" "    update.Set(`"showAiPage`", false);  // HALO"
+#     c) pas de raccourcis de recherche « @gemini » et « Mode IA de Google » (version +100 : retirés des profils existants)
+Replace-Once "components\search_engines\template_url_starter_pack_data.cc" "    &bookmarks, &history, &tabs, &gemini, &page, &ai_mode,`n};" "    &bookmarks, &history, &tabs, &page,  // HALO: sans Gemini ni Mode IA de Google`n};`n[[maybe_unused]] const StarterPackEngine* halo_removed[] = {&gemini, &ai_mode};"
+Replace-Once "components\search_engines\template_url_starter_pack_data.cc" "const int kCurrentDataVersion = 13;" "const int kCurrentDataVersion = 113;  // HALO: 13 + 100"
+#     d) pas de Google Lens ni de « Poser une question à Google sur cette page » (menus, barre d'adresse)
+Insert-Before "chrome\app\chrome_main_delegate.cc" "#if !defined(BUILDING_CHROME_RENDERER)`n  const bool is_browser = !command_line.HasSwitch(switches::kProcessType);" @'
+#if !defined(BUILDING_CHROME_RENDERER)
+  // HALO: fonctions Google coupees (Lens, « Poser une question a Google »)
+  if (!command_line.HasSwitch(switches::kProcessType)) {
+    base::CommandLine* halo_cl = base::CommandLine::ForCurrentProcess();
+    std::string halo_off = halo_cl->GetSwitchValueASCII("disable-features");
+    if (!halo_off.empty()) {
+      halo_off += ",";
+    }
+    halo_off += "LensOverlay,ContextualTasks,ContextualTasksUpdatedEntryPoints";
+    halo_cl->AppendSwitchASCII("disable-features", halo_off);
+  }
+#endif
+
+'@
+#     e) Paramètres > Moteur de recherche : les raccourcis @favoris, @historique… s'affichent en halo://
+Replace-Once "chrome\browser\ui\webui\settings\search_engines_handler.cc" "  dict.Set(`"url`",`n           template_url->url_ref().DisplayURL(UIThreadSearchTermsData()));" @'
+  std::u16string halo_display_url =
+      template_url->url_ref().DisplayURL(UIThreadSearchTermsData());
+  if (halo_display_url.starts_with(u"chrome://")) {  // HALO: halo://
+    halo_display_url.replace(0, 6, u"halo");
+  }
+  dict.Set("url", halo_display_url);
+'@
+#     f) Paramètres et historique : liens vers des comptes / services Google masqués
+Replace-Once "chrome\browser\resources\settings\privacy_page\security\security_page.html.ts" "<cr-link-row id=`"advancedProtectionProgramLink`" class=`"hr`"" "<cr-link-row id=`"advancedProtectionProgramLink`" class=`"hr`" hidden"
+Replace-Once "chrome\browser\resources\settings\clear_browsing_data_dialog\clear_browsing_data_dialog.html.ts" "<cr-link-row id=`"manageOtherGoogleDataRow`"" "<cr-link-row id=`"manageOtherGoogleDataRow`" hidden"
+foreach ($f in "chrome\browser\resources\settings\autofill_page\autofill_page.html.ts", "chrome\browser\resources\settings\autofill_page\autofill_page_v2.html.ts") {
+  Replace-Once $f "<cr-link-row id=`"googleWalletButton`"" "<cr-link-row id=`"googleWalletButton`" hidden"
+  Replace-Once $f "<cr-link-row id=`"googleAccountButton`"" "<cr-link-row id=`"googleAccountButton`" hidden"
+}
+Replace-Once "chrome\browser\resources\settings\appearance_page\appearance_page.ts" "JSON.parse(loadTimeData.getString('configurableSidePanelAlignments'));" "JSON.parse(loadTimeData.getString('configurableSidePanelAlignments'))`n              .filter((p: {label: string}) => !p.label.includes('Google'));  // HALO"
+Replace-Once "chrome\browser\resources\history\app.ts" "    return this.unoPhase2FollowUpEnabled_ && this.shouldShowHistorySyncPromo_ &&" "    return false && this.unoPhase2FollowUpEnabled_ &&  // HALO: pas de compte Google`n        this.shouldShowHistorySyncPromo_ &&"
 
 # --- Patch 10 : pages internes (Paramètres…) : logo et icône Halo, textes "Chrome" -> "Halo" en français
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source

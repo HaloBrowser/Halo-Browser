@@ -1,8 +1,9 @@
-// Halo V4 - interface de l'installateur (Halo-setup.exe)
+﻿// Halo V4 - interface de l'installateur (Halo-setup.exe)
 // Fenêtre au style Halo autour de l'installateur Chromium (mini_installer.exe), embarqué à la fin
 // de ce programme par scripts\06-interface-setup.ps1. Compilé avec le csc de .NET Framework (C# 5).
 //
 // Aperçu des écrans sans rien installer : Halo-setup.exe --apercu=bienvenue|installation|fin|erreur
+// Sans fenêtre : --silencieux (installe) ; --maj, --desactiver : mise à jour automatique (HaloMaj.cs)
 
 using System;
 using System.Diagnostics;
@@ -26,6 +27,8 @@ namespace HaloSetup
         [STAThread]
         public static int Main(string[] args)
         {
+            if (Array.IndexOf(args, "--maj") >= 0 || Array.IndexOf(args, "--desactiver") >= 0) return Maj.Run(args);
+            if (Array.IndexOf(args, "--silencieux") >= 0) return Setup.Silent();
             var app = new Application();
             var ctl = new Setup(args);
             return app.Run(ctl.Window);
@@ -181,12 +184,22 @@ namespace HaloSetup
 
         void Ui(Action a) { Window.Dispatcher.BeginInvoke(a); }
 
-        void Work(bool desktop)
+        // Codes de fin de l'installateur Chromium qui veulent dire « c'est installé »
+        // (30 = Halo était ouvert : la nouvelle version s'appliquera à sa fermeture)
+        public static bool InstallOk(int code) { return code == 0 || code == 1 || code == 2 || code == 3 || code == 30; }
+
+        static string SelfPath() { return Process.GetCurrentProcess().MainModule.FileName; }
+
+        // Sort l'installateur Chromium embarqué à la fin de ce programme, l'exécute, puis installe la
+        // mise à jour automatique. Renvoie null si tout va bien, sinon le message d'erreur.
+        static string InstallFromPayload(Action<double> progress, Action started, out int code)
         {
+            string self = SelfPath();
             string dir = Path.Combine(Path.GetTempPath(), "HaloSetup-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             string exe = Path.Combine(dir, "mini_installer.exe");
-            int code = -1;
+            code = -1;
             string error = null;
+            long uiLength = 0;
             try
             {
                 Directory.CreateDirectory(dir);
@@ -198,6 +211,7 @@ namespace HaloSetup
                     long len = br.ReadInt64();
                     if (Encoding.ASCII.GetString(br.ReadBytes(8)) != Magic || len <= 0 || len > fs.Length)
                         throw new Exception("Ce fichier d'installation est incomplet. Téléchargez-le à nouveau.");
+                    uiLength = fs.Length - 16 - len;
                     fs.Seek(-16 - len, SeekOrigin.End);
                     using (var outf = new FileStream(exe, FileMode.Create, FileAccess.Write))
                     {
@@ -209,13 +223,12 @@ namespace HaloSetup
                             if (n <= 0) throw new Exception("Lecture du fichier d'installation impossible.");
                             outf.Write(buf, 0, n);
                             done += n;
-                            double pr = 25.0 * done / len;
-                            Ui(delegate { target = pr; });
+                            progress(25.0 * done / len);
                         }
                     }
                 }
                 // 2. lancer l'installation (sans ouvrir Halo : le bouton "Lancer Halo" s'en charge)
-                Ui(delegate { runStart = DateTime.Now; running = true; });
+                started();
                 string prefs = Path.Combine(dir, "initial_preferences");
                 File.WriteAllText(prefs, Prefs, new UTF8Encoding(false));
                 var psi = new ProcessStartInfo(exe, "--do-not-launch-chrome --installerdata=\"" + prefs + "\"") { UseShellExecute = false, CreateNoWindow = true };
@@ -224,17 +237,11 @@ namespace HaloSetup
                     p.WaitForExit();
                     code = p.ExitCode;
                 }
-                bool ok = (code == 0 || code == 1 || code == 2 || code == 3 || code == 30) && File.Exists(chromeExe);
-                if (!ok)
+                if (!(InstallOk(code) && File.Exists(Maj.ChromeExe)))
                 {
                     error = code == 4
                         ? "Une version plus récente de Halo est déjà installée."
                         : "Code d'erreur : " + code + ". Fermez Halo s'il est ouvert, puis réessayez.";
-                }
-                else if (!desktop)
-                {
-                    string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Halo.lnk");
-                    try { if (File.Exists(lnk)) File.Delete(lnk); } catch { }
                 }
             }
             catch (Exception e) { error = e.Message; }
@@ -242,7 +249,33 @@ namespace HaloSetup
             {
                 try { Directory.Delete(dir, true); } catch { }
             }
+            // 3. mise à jour automatique (copie de ce programme + tâche Windows)
+            if (error == null) Maj.InstallUpdater(self, uiLength);
+            return error;
+        }
 
+        // Halo-setup.exe --silencieux : installation sans fenêtre (mise à jour automatique)
+        public static int Silent()
+        {
+            int code;
+            string error = InstallFromPayload(delegate(double d) { }, delegate { }, out code);
+            Maj.Log(error == null ? "Installation silencieuse de Halo " + Version + " : OK (code " + code + ")"
+                                  : "Installation silencieuse de Halo " + Version + " : " + error);
+            return error == null ? 0 : (code > 0 ? code : 1);
+        }
+
+        void Work(bool desktop)
+        {
+            int code;
+            string error = InstallFromPayload(
+                delegate(double pr) { Ui(delegate { target = pr; }); },
+                delegate { Ui(delegate { runStart = DateTime.Now; running = true; }); },
+                out code);
+            if (error == null && !desktop)
+            {
+                string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Halo.lnk");
+                try { if (File.Exists(lnk)) File.Delete(lnk); } catch { }
+            }
             string err = error;
             Ui(delegate { Finish(err); });
         }
@@ -464,7 +497,7 @@ namespace HaloSetup
         <StackPanel x:Name='PageDone' VerticalAlignment='Center' Visibility='Collapsed'>
           <TextBlock Text='Halo est prêt' FontSize='46' FontWeight='Light' FontFamily='Segoe UI Variable Display, Segoe UI' Foreground='{StaticResource Title}'/>
           <TextBlock TextWrapping='Wrap' Foreground='#CFCAF0' FontSize='15' LineHeight='22' Margin='0,10,0,0'
-                     Text='Halo est installé. Retrouvez-le dans le menu Démarrer. Bonne navigation, sans pubs ni traqueurs.'/>
+                     Text='Halo est installé. Retrouvez-le dans le menu Démarrer. Il se mettra à jour tout seul. Bonne navigation, sans pubs ni traqueurs.'/>
           <StackPanel Orientation='Horizontal' Margin='0,34,0,0'>
             <Button x:Name='BtnLaunch' Style='{StaticResource Primary}' Content='Lancer Halo'/>
             <Button x:Name='BtnDone' Style='{StaticResource Secondary}' Content='Fermer' Margin='12,0,0,0'/>

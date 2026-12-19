@@ -73,7 +73,7 @@ for (const [k, [name]] of Object.entries(BANGS)) {
 // ---------- Mises à jour ----------
 function showUpdate(u) {
   if (u && isNewer(u.latest)) {
-    $("updStatus").textContent = `Halo ${u.latest} est disponible (tu as la ${HALO_VERSION})`;
+    $("updStatus").textContent = `Halo ${u.latest} est disponible (tu as la ${HALO_VERSION}). Elle s'installe toute seule en quelques heures : redémarre Halo ensuite.`;
     $("updGet").textContent = `Télécharger Halo ${u.latest}`;
     $("updGet").onclick = () => chrome.tabs.create({ url: u.url || RELEASES_PAGE });
     $("updGet").hidden = false;
