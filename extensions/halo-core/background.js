@@ -1,6 +1,7 @@
 // Halo - service worker : boucliers (liens nettoyés, GPC), raccourcis "!yt" dans la barre
 // d'adresse, calculatrice "=" et capture d'écran Ctrl+Maj+S.
 import { TRACK, BANGS, calc } from "./shields.js";
+import { syncAntiFp } from "./antifp-reg.js";
 
 const ALL = ["main_frame", "sub_frame", "stylesheet", "script", "image", "font", "object",
   "xmlhttprequest", "ping", "media", "websocket", "webtransport", "webbundle", "other"];
@@ -72,6 +73,11 @@ async function installRules() {
 }
 chrome.runtime.onInstalled.addListener(installRules);
 chrome.runtime.onStartup.addListener(installRules);
+// anti-empreinte (Réglages Halo > Boucliers)
+chrome.runtime.onInstalled.addListener(syncAntiFp);
+chrome.runtime.onStartup.addListener(syncAntiFp);
+chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.antiFp) syncAntiFp(); });
+syncAntiFp();
 // réglages changés dans le panneau -> règles mises à jour
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && (c.cleanUrls || c.gpc)) installRules(); });
 

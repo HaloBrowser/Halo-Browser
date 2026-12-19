@@ -3,6 +3,8 @@
 // recherche avec le moteur choisi dans les paramètres, thème choisi ici (bouton palette).
 import { bang, calc, THEMES, DEFAULT_SITES } from "./shields.js";
 import { checkUpdate, isNewer, updatesEnabled } from "./update.js";
+import { syncAntiFp } from "./antifp-reg.js";
+syncAntiFp();
 
 const $ = id => document.getElementById(id);
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };

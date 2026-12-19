@@ -1,6 +1,7 @@
 // Panneau Réglages de Halo (panneau latéral, bouton engrenage en haut à droite)
 import { BANGS, THEMES } from "./shields.js";
 import { HALO_VERSION, RELEASES_PAGE, checkUpdate, isNewer, updatesEnabled } from "./update.js";
+import { syncAntiFp } from "./antifp-reg.js";
 
 const $ = id => document.getElementById(id);
 const BOUCLIERS_ID = "imieocpgjlpfkejjgiopifjhndgfnhbd";   // extension "Boucliers Halo" (clé fixe)
@@ -89,4 +90,27 @@ $("updNow").onclick = async () => {
   try { const u = await checkUpdate({ force: true }); showUpdate(u); if (!isNewer(u && u.latest)) toast("Halo est à jour"); }
   catch { toast("Impossible de joindre GitHub"); }
   $("updNow").disabled = false;
+};
+
+// ---------- Oublier les cookies à la fermeture (réglage « cookies de session » de Chromium) ----------
+{
+  const cs = chrome.contentSettings.cookies;
+  const cur = await cs.get({ primaryUrl: "https://example.com/" }).catch(() => null);
+  $("forgetCookies").checked = cur?.setting === "session_only";
+  $("forgetCookies").onchange = async e => {
+    try {
+      if (e.target.checked) await cs.set({ primaryPattern: "<all_urls>", setting: "session_only" });
+      else await cs.clear({});
+      toast(e.target.checked ? "Les cookies seront effacés à la fermeture" : "Enregistré");
+    } catch (err) { toast("Erreur : " + err.message); e.target.checked = !e.target.checked; }
+  };
+}
+
+// ---------- Anti-empreinte ----------
+$("antiFp").checked = (await chrome.storage.local.get({ antiFp: true })).antiFp !== false;
+syncAntiFp();
+$("antiFp").onchange = async e => {
+  await chrome.storage.local.set({ antiFp: e.target.checked });
+  await syncAntiFp();
+  toast(e.target.checked ? "Empreinte brouillée (pages à recharger)" : "Enregistré (pages à recharger)");
 };

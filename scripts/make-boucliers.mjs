@@ -40,6 +40,21 @@ m.short_name = NAME;
   fs.writeFileSync(uf, u.replace(re, "const match = /^(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.\\d+)?$/.exec(version); // HALO: 4e nombre = build"));
 }
 m.author = "Halo (moteur : uBlock Origin Lite, Raymond Hill)";
+// Listes « gênes » activées par défaut dans Halo : bandeaux cookies, « Se connecter avec Google »
+// et autres fenêtres, incitations aux notifications. uBlock les ajoute aussi aux profils existants
+// à la mise à jour (patchDefaultRulesets compare les listes par défaut d'une version à l'autre).
+{
+  const HALO_LISTS = ["annoyances-cookies", "annoyances-others", "annoyances-notifications"];
+  const df = path.join(dst, "rulesets", "ruleset-details.json");
+  const details = JSON.parse(fs.readFileSync(df, "utf8"));
+  for (const id of HALO_LISTS) {
+    const d = details.find(x => x.id === id);
+    const r = m.declarative_net_request.rule_resources.find(x => x.id === id);
+    if (!d || !r) throw new Error("liste uBlock introuvable : " + id);
+    d.enabled = true; r.enabled = true;
+  }
+  fs.writeFileSync(df, JSON.stringify(details));
+}
 // fenêtre du bouclier façon Halo (haloV4\boucliers)
 if (popupDir) {
   fs.cpSync(popupDir, dst, { recursive: true });

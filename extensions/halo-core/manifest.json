@@ -32,7 +32,10 @@
     "clipboardWrite",
     "sidePanel",
     "browsingData",
-    "tabs"
+    "tabs",
+    "contentSettings",
+    "scripting",
+    "privacy"
   ],
   "host_permissions": [
     "<all_urls>"

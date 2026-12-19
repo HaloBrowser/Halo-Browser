@@ -38,7 +38,12 @@ $files = @(
   "chrome\browser\net\profile_network_context_service.cc",
   "chrome\browser\ui\browser_ui_prefs.cc",
   "chrome\VERSION",
-  "chrome\browser\ui\views\extensions\extensions_menu_delegate_desktop.cc"
+  "chrome\browser\ui\views\extensions\extensions_menu_delegate_desktop.cc",
+  "net\base\features.cc",
+  "net\dns\public\doh_provider_entry.cc",
+  "chrome\browser\net\stub_resolver_config_reader.cc",
+  "chrome\browser\permissions\quiet_notification_permission_ui_state.cc",
+  "components\privacy_sandbox\privacy_sandbox_prefs.cc"
 )
 $ErrorActionPreference = "Continue"
 git checkout -- $files
@@ -368,8 +373,8 @@ Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyMod
 
 # --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
 #     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
-#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61
-Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=61"
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=62"
 
 # --- Patch 19 : menu "pièce de puzzle" sans crash quand il ne contient que les modules Halo (cachés, Patch 2).
 #     Chromium refermait le menu "vide" avant même de l'avoir créé -> plantage. On l'affiche quand même
@@ -377,6 +382,26 @@ Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=61"
 Replace-Once "chrome\browser\ui\views\extensions\extensions_menu_delegate_desktop.cc" "  if (main_page->GetMenuEntries().empty()) {`n    CloseBubble();" "  // HALO: menu vide (modules Halo caches) : on ne ferme que s'il est deja affiche`n  if (main_page->GetMenuEntries().empty() && bubble_contents_ &&`n      bubble_contents_->GetWidget()) {`n    CloseBubble();"
 Replace-Once "chrome\browser\ui\extensions\extensions_menu_view_model.cc" "  std::optional<int> index = GetActionIndex(action_id);`n  CHECK(index);`n`n  // Notify observers.`n  for (Observer& observer : observers_) {`n    observer.OnActionUpdated(" "  std::optional<int> index = GetActionIndex(action_id);`n  if (!index) {`n    return;  // HALO: module Halo cache du menu`n  }`n`n  // Notify observers.`n  for (Observer& observer : observers_) {`n    observer.OnActionUpdated("
 Replace-Once "chrome\browser\ui\extensions\extensions_menu_view_model.cc" "  // Ignore if the extension already has an active request.`n  if (std::ranges::find(host_access_requests_, extension_id) !=`n      host_access_requests_.end()) {`n    return;`n  }`n`n  AddHostAccessRequest(extension_id);" "  // Ignore if the extension already has an active request.`n  if (std::ranges::find(host_access_requests_, extension_id) !=`n      host_access_requests_.end()) {`n    return;`n  }`n`n  if (!GetActionIndex(extension_id)) {`n    return;  // HALO: module Halo cache du menu`n  }`n`n  AddHostAccessRequest(extension_id);"
+
+# --- Patch 20 : protections vie privée de Halo 1.0.4, par défaut dans tous les profils
+#  a) WebRTC : pas de fuite de l'adresse IP locale / réelle (même derrière un VPN), comme Brave
+Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "  registry->RegisterStringPref(prefs::kWebRTCIPHandlingPolicy,`n                               blink::kWebRTCIPHandlingDefault);" "  registry->RegisterStringPref(prefs::kWebRTCIPHandlingPolicy,`n                               blink::kWebRTCIPHandlingDefaultPublicInterfaceOnly);  // HALO"
+#  b) DNS sécurisé : si le fournisseur d'accès n'a pas de DNS chiffré, Halo chiffre via Quad9
+#     (sans pistage) au lieu de Google ; en cas d'échec (wifi d'hôtel…) retour au DNS normal.
+Replace-Once "net\base\features.cc" "BASE_FEATURE(kDohFallbackAllowedWithLocalNameservers,`n             base::FEATURE_DISABLED_BY_DEFAULT);" "BASE_FEATURE(kDohFallbackAllowedWithLocalNameservers,`n             base::FEATURE_ENABLED_BY_DEFAULT);  // HALO: box internet = DNS local"
+Replace-Once "net\dns\public\doh_provider_entry.cc" "MAKE_STATIC_STORAGE_BASE_FEATURE(kDohProviderQuad9Secure,`n                                            base::FEATURE_DISABLED_BY_DEFAULT)" "MAKE_STATIC_STORAGE_BASE_FEATURE(kDohProviderQuad9Secure,`n                                            base::FEATURE_ENABLED_BY_DEFAULT /* HALO */)"
+Replace-Once "chrome\browser\net\stub_resolver_config_reader.cc" "    return doh_config_source.AutomaticModeFallbackToDohEnabled();`n  }`n`n  return false;" "    return doh_config_source.AutomaticModeFallbackToDohEnabled();`n  }`n`n  return true;  // HALO: DNS chiffre meme si le fournisseur d'acces n'en propose pas"
+Replace-Once "chrome\browser\net\stub_resolver_config_reader.cc" "  return {net::IPEndPoint(net::IPAddress(8, 8, 8, 8)," "  return {net::IPEndPoint(net::IPAddress(9, 9, 9, 9),  // HALO: Quad9, pas Google"
+#  c) Notifications : plus de fenêtre « Ce site veut vous envoyer des notifications »,
+#     juste une petite cloche dans la barre d'adresse (on peut toujours accepter)
+Replace-Once "chrome\browser\permissions\quiet_notification_permission_ui_state.cc" "  registry->RegisterBooleanPref(prefs::kEnableQuietNotificationPermissionUi,`n                                /*default_value=*/false);" "  registry->RegisterBooleanPref(prefs::kEnableQuietNotificationPermissionUi,`n                                /*default_value=*/true);  // HALO"
+#     + pas de « suggestions intelligentes » (CPSS, service de prédiction de Google) : incompatible
+#       avec le mode discret (la page Paramètres plantait sinon), et ça n'envoie rien à Google.
+Replace-Once "chrome\browser\permissions\quiet_notification_permission_ui_state.cc" "  registry->RegisterBooleanPref(prefs::kEnableNotificationCPSS,`n                                /*default_value=*/true);" "  registry->RegisterBooleanPref(prefs::kEnableNotificationCPSS,`n                                /*default_value=*/false);  // HALO"
+Replace-Once "chrome\browser\permissions\quiet_notification_permission_ui_state.cc" "  registry->RegisterBooleanPref(prefs::kEnableGeolocationCPSS,`n                                /*default_value=*/true);" "  registry->RegisterBooleanPref(prefs::kEnableGeolocationCPSS,`n                                /*default_value=*/false);  // HALO"
+#  d) Pub intégrée à Chrome (« Privacy Sandbox ») : sujets, enchères et mesure des pubs restent
+#     coupés (valeurs par défaut) ; on coupe aussi le partage entre « sites associés ».
+Replace-Once "components\privacy_sandbox\privacy_sandbox_prefs.cc" "      prefs::kPrivacySandboxRelatedWebsiteSetsEnabled, true," "      prefs::kPrivacySandboxRelatedWebsiteSetsEnabled, false,  // HALO"
 
 # --- Patch 10 : pages internes (Paramètres…) : logo et icône Halo, textes "Chrome" -> "Halo" en français
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
