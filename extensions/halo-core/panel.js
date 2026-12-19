@@ -1,6 +1,6 @@
 // Panneau Réglages de Halo (panneau latéral, bouton engrenage en haut à droite)
 import { BANGS, THEMES } from "./shields.js";
-import { HALO_VERSION, RELEASES_PAGE, checkUpdate, isNewer, updatesEnabled } from "./update.js";
+import { HALO_VERSION, RELEASES_PAGE, checkUpdate, isNewer, updatesEnabled, startUpdate, restartHalo, updateView, UPDATE_KEYS } from "./update.js";
 import { syncAntiFp } from "./antifp-reg.js";
 
 const $ = id => document.getElementById(id);
@@ -70,24 +70,29 @@ for (const [k, [name]] of Object.entries(BANGS)) {
   $("bangs").append(kb, sp);
 }
 
-// ---------- Mises à jour ----------
-function showUpdate(u) {
-  if (u && isNewer(u.latest)) {
-    $("updStatus").textContent = `Halo ${u.latest} est disponible (tu as la ${HALO_VERSION}). Elle s'installe toute seule en quelques heures : redémarre Halo ensuite.`;
-    $("updGet").textContent = `Télécharger Halo ${u.latest}`;
-    $("updGet").onclick = () => chrome.tabs.create({ url: u.url || RELEASES_PAGE });
-    $("updGet").hidden = false;
-  } else {
-    $("updStatus").textContent = `Halo ${HALO_VERSION} est à jour`;
-    $("updGet").hidden = true;
-  }
+// ---------- Mises à jour : tout se fait dans Halo (téléchargement GitHub, installation, redémarrage) ----------
+async function showUpdate() {
+  const { upd } = await chrome.storage.local.get("upd");
+  const view = await updateView(upd), go = $("updGet");
+  if (!view) { $("updStatus").textContent = `Halo ${HALO_VERSION} est à jour`; go.hidden = true; return; }
+  $("updStatus").textContent = view.text;
+  go.hidden = !view.action; go.disabled = false;
+  if (!view.action) return;
+  go.textContent = view.label;
+  go.onclick = async () => {
+    if (view.action === "lien") return chrome.tabs.create({ url: (upd && upd.url) || RELEASES_PAGE });
+    go.disabled = true;
+    if (view.action === "relancer") return restartHalo();
+    await startUpdate(view.v);
+  };
 }
+chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && UPDATE_KEYS.some(k => k in c)) showUpdate(); });
 $("updCheck").checked = await updatesEnabled();
 $("updCheck").onchange = e => { chrome.storage.local.set({ updCheck: e.target.checked }); toast("Enregistré"); };
-showUpdate((await chrome.storage.local.get("upd")).upd);
+showUpdate();
 $("updNow").onclick = async () => {
   $("updNow").disabled = true;
-  try { const u = await checkUpdate({ force: true }); showUpdate(u); if (!isNewer(u && u.latest)) toast("Halo est à jour"); }
+  try { const u = await checkUpdate({ force: true }); await showUpdate(); if (!isNewer(u && u.latest)) toast("Halo est à jour"); }
   catch { toast("Impossible de joindre GitHub"); }
   $("updNow").disabled = false;
 };

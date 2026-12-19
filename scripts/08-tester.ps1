@@ -28,6 +28,13 @@ Write-Host "Test de Halo $Version : $Exe" -ForegroundColor Cyan
 
 Stop-TestHalo
 Remove-Item $Profil -Recurse -Force -EA SilentlyContinue
+
+# faux HaloMaj.exe à côté du dossier de Halo, pour le test « Mise à jour dans Halo » (retiré à la fin)
+$fauxMaj = Join-Path (Split-Path (Split-Path $Exe)) 'HaloMaj.exe'
+$fauxMajLog = Join-Path (Split-Path $fauxMaj) 'HaloMaj-test.txt'
+Remove-Item $fauxMaj, $fauxMajLog -Force -EA SilentlyContinue
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe "/out:$fauxMaj" "$PSScriptRoot\tests\faux-HaloMaj.cs" | Out-Null
+$env:HALO_FAUX_MAJ = $fauxMajLog
 Start-Process $Exe -ArgumentList "--user-data-dir=$Profil", "--remote-debugging-port=$Port", '--no-first-run', '--mute-audio', 'about:blank'
 Start-Sleep 8
 
@@ -112,6 +119,7 @@ if (-not $win) {
 Stop-TestHalo
 $dmp = @(Get-ChildItem "$Profil\Crashpad\reports" -Filter *.dmp -EA SilentlyContinue)
 Add-Resultat 'Aucun plantage' ($dmp.Count -eq 0) "$($dmp.Count) rapport(s) de plantage"
+Remove-Item $fauxMaj, $fauxMajLog -Force -EA SilentlyContinue
 Remove-Item $Profil -Recurse -Force -EA SilentlyContinue
 
 # ---------- bilan ----------

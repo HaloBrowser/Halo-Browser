@@ -60,4 +60,26 @@ export default async function ({ open, result, run, sleep }) {
     // Forêt : fond #07130c = rgb(7, 19, 12) ; Néon : #0d0b1e = rgb(13, 11, 30)
     result("Accueil suit le thème en direct", foret === "rgb(7, 19, 12)" && neon === "rgb(13, 11, 30)", `avant ${avant}, forêt ${foret}, néon ${neon}`);
   });
+
+  // ---------- « Mettre à jour » dans Halo lance le programme de mise à jour (faux HaloMaj.exe de 08) ----------
+  await run("Mise à jour dans Halo", async () => {
+    const fs = await import("node:fs");
+    const log = process.env.HALO_FAUX_MAJ;
+    const panel = await open("chrome-extension://miefahhbeccjbcphkajpnohlhmecagdm/panel.html"); await sleep(1500);
+    // une version fictive 9.9.9, puis clic sur le bouton comme l'utilisateur
+    await panel.ev(`chrome.storage.local.set({ upd: { latest: "9.9.9", url: "", checked: Date.now() } })`); await sleep(800);
+    const avant = await panel.ev(`document.getElementById("updGet").textContent`);
+    await panel.ev(`document.getElementById("updGet").click()`); await sleep(500);
+    const pendant = await panel.ev(`document.getElementById("updStatus").textContent`);
+    let statut = null;
+    for (let i = 0; i < 30 && !statut; i++) { await sleep(500); statut = await panel.ev(`chrome.storage.local.get("majStatus").then(r => r.majStatus || null)`); }
+    await sleep(500);
+    const apres = await panel.ev(`(b => b.hidden ? "(caché)" : b.textContent)(document.getElementById("updGet"))`);
+    const args = log && fs.existsSync(log) ? fs.readFileSync(log, "utf8") : "(pas lancé)";
+    await panel.ev(`chrome.storage.local.remove(["upd", "majPending", "majStatus", "haloCmd"])`);
+    await panel.close();
+    result("Mise à jour dans Halo", avant === "Mettre à jour vers Halo 9.9.9" && /télécharge/.test(pendant) && args === "--maj"
+      && statut && statut.code === 10 && apres === "Redémarrer Halo",
+      `bouton « ${avant} » → « ${pendant.slice(0, 40)}… » → programme lancé avec « ${args} », code ${statut && statut.code} → « ${apres} »`);
+  });
 }

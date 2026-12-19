@@ -1,4 +1,4 @@
-// Halo V4 - mise à jour automatique (compilé avec HaloSetup.cs dans Halo-setup.exe)
+﻿// Halo V4 - mise à jour automatique (compilé avec HaloSetup.cs dans Halo-setup.exe)
 //
 // L'installateur se copie (sans Halo embarqué, ~100 Ko) dans %LOCALAPPDATA%\Halo\HaloMaj.exe et crée
 // une tâche Windows « Halo - mise a jour » (toutes les 4 h, pour l'utilisateur seul, sans droits admin).
@@ -8,6 +8,8 @@
 //                                   (donnée par GitHub), puis l'installe sans fenêtre.
 //   HaloMaj.exe --maj --simulation  pareil, mais s'arrête avant d'installer
 //     (tests : --telechargement=<dossier> --journal=<fichier>, pour ne rien écrire sur C:)
+//   Codes de sortie (lus par le bouton « Mettre à jour » de Halo) : 0 à jour, 10 installée (redémarrer
+//   Halo), 11 une vérification tourne déjà, 1 erreur (hors ligne, GitHub…), autre : échec de l'installation.
 //   HaloMaj.exe --desactiver        supprime la tâche (plus de mise à jour automatique)
 //   Halo-setup.exe --silencieux     installe Halo sans fenêtre (utilisé par --maj)
 //
@@ -190,7 +192,7 @@ namespace HaloSetup
             bool created;
             using (var mutex = new Mutex(true, "Local\\HaloMaj", out created))
             {
-                if (!created) return 0;   // une vérification est déjà en cours
+                if (!created) return 11;   // une vérification est déjà en cours
                 try { return Check(sim); }
                 catch (Exception e) { Log("Erreur : " + e.Message); return 1; }
             }
@@ -285,7 +287,7 @@ namespace HaloSetup
             try { File.Delete(setup); } catch { }
             Log(Setup.InstallOk(code) ? "Halo " + latest + " installée (code " + code + (code == 30 ? " : appliquée à la fermeture de Halo" : "") + ")"
                                        : "Échec de l'installation de Halo " + latest + " (code " + code + ")");
-            return Setup.InstallOk(code) ? 0 : code;
+            return Setup.InstallOk(code) ? 10 : code;   // 10 : installée, redémarrer Halo pour l'avoir
         }
     }
 }

@@ -2,7 +2,7 @@
 // Différences : sites les plus visités et saisie auto lus dans l'historique du navigateur,
 // recherche avec le moteur choisi dans les paramètres, thème choisi ici (bouton palette).
 import { bang, calc, THEMES, DEFAULT_SITES } from "./shields.js";
-import { checkUpdate, isNewer, updatesEnabled } from "./update.js";
+import { checkUpdate, updatesEnabled, startUpdate, restartHalo, updateView, RELEASES_PAGE } from "./update.js";
 import { syncAntiFp } from "./antifp-reg.js";
 syncAntiFp();
 
@@ -144,21 +144,34 @@ async function stats() {
 }
 stats(); setInterval(stats, 5000);
 
-// ---------- Nouvelle version de Halo disponible ----------
+// ---------- Nouvelle version de Halo : mise à jour dans Halo, sans passer par GitHub ----------
 async function updateBanner() {
   if (!(await updatesEnabled())) return;
   const u = await checkUpdate();
-  if (!u || !isNewer(u.latest)) return;
+  const view = await updateView(u);
+  if (!view) { $("upd").hidden = true; return; }
   const { updLater } = await chrome.storage.local.get("updLater");
-  if (updLater && updLater.v === u.latest && Date.now() < updLater.until) return;
-  const b = document.createElement("b"); b.textContent = "Halo " + u.latest;
-  // Depuis la 1.0.5, Halo s'installe tout seul (tâche « Halo - mise a jour ») : il suffit de le redémarrer.
-  $("updText").replaceChildren(b, " est disponible : elle s'installe toute seule, redémarre Halo pour l'avoir");
-  $("updGo").href = u.url;
+  if (view.kind === "dispo" && updLater && updLater.v === view.v && Date.now() < updLater.until) return;
+  if (view.kind === "dispo") {
+    const b = document.createElement("b"); b.textContent = "Halo " + view.v;
+    $("updText").replaceChildren(b, " est disponible");
+  } else $("updText").textContent = view.text;
+  const go = $("updGo");
+  go.hidden = !view.action;
+  go.textContent = view.kind === "dispo" ? "Mettre à jour" : view.label || "";
+  go.href = view.action === "lien" ? (u && u.url) || RELEASES_PAGE : "#";
+  go.onclick = e => {
+    if (view.action === "lien") return;
+    e.preventDefault(); go.hidden = true;
+    if (view.action === "relancer") restartHalo(); else startUpdate(view.v);
+  };
   $("upd").hidden = false;
   $("updX").onclick = () => {
-    chrome.storage.local.set({ updLater: { v: u.latest, until: Date.now() + 3 * 24 * 3600 * 1000 } });
+    chrome.storage.local.set({ updLater: { v: view.v, until: Date.now() + 3 * 24 * 3600 * 1000 } });
     $("upd").hidden = true;
   };
 }
+chrome.storage.onChanged.addListener((c, area) => {
+  if (area === "local" && ["majPending", "majStatus"].some(k => k in c)) updateBanner();
+});
 updateBanner();

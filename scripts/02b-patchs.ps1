@@ -429,6 +429,43 @@ HaloThemeChangedCallback() {
   return *halo_callback;
 }
 
+// HALO: commandes du module Halo (cle « haloCmd » : « maj », « relancer »), Patch 22.
+// Le 3e argument recoit le code de sortie de la mise a jour.
+base::RepeatingCallback<void(content::BrowserContext*, const std::string&,
+                            base::OnceCallback<void(int)>)>&
+HaloCommandCallback();
+base::RepeatingCallback<void(content::BrowserContext*, const std::string&,
+                            base::OnceCallback<void(int)>)>&
+HaloCommandCallback() {
+  static base::NoDestructor<base::RepeatingCallback<void(content::BrowserContext*, const std::string&,
+                            base::OnceCallback<void(int)>)>>
+      halo_callback;
+  return *halo_callback;
+}
+
+// HALO: resultat de la mise a jour -> stockage du module Halo (cle « majStatus »)
+static void HaloWriteUpdateStatus(base::WeakPtr<StorageFrontend> frontend,
+                                  content::BrowserContext* context,
+                                  const ExtensionId& extension_id,
+                                  int code) {
+  if (!frontend) {
+    return;  // profil ferme entre-temps
+  }
+  scoped_refptr<const Extension> halo_core = base::WrapRefCounted(
+      ExtensionRegistry::Get(context)->enabled_extensions().GetByID(
+          extension_id));
+  if (!halo_core) {
+    return;
+  }
+  base::DictValue status;
+  status.Set("code", code);
+  status.Set("at", base::Time::Now().InMillisecondsFSinceUnixEpoch());
+  base::DictValue values;
+  values.Set("majStatus", std::move(status));
+  frontend->Set(std::move(halo_core), StorageAreaNamespace::kLocal,
+                std::move(values), base::DoNothing());
+}
+
 '@
 Replace-Once "extensions\browser\api\storage\storage_frontend.cc" "  DCHECK_CURRENTLY_ON(BrowserThread::UI);`n  TRACE_EVENT1(`"browser`", `"StorageFrontend::OnSettingsChanged`", `"extension_id`",`n               extension_id);`n" @'
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -452,11 +489,20 @@ Replace-Once "extensions\browser\api\storage\storage_frontend.cc" "  DCHECK_CURR
     if (!halo_theme.empty()) {
       HaloThemeChangedCallback().Run(browser_context_, halo_theme);
     }
+    if (const std::string* halo_cmd =
+            halo_changes.FindStringByDottedPath("haloCmd.newValue.c")) {
+      if (HaloCommandCallback()) {
+        HaloCommandCallback().Run(
+            browser_context_, *halo_cmd,
+            base::BindOnce(&HaloWriteUpdateStatus, weak_factory_.GetWeakPtr(),
+                           base::Unretained(browser_context_.get()), extension_id));
+      }
+    }
   }
 '@
 $f = "extensions\browser\api\storage\storage_frontend.cc"
 $t = Read-Src $f
-Write-Src $f $t.Replace('#include "extensions/browser/event_router.h"', "#include `"base/functional/callback.h`"`n#include `"base/no_destructor.h`"`n#include `"extensions/browser/event_router.h`"")
+Write-Src $f $t.Replace('#include "extensions/browser/event_router.h"', "#include `"base/functional/callback.h`"`n#include `"base/no_destructor.h`"`n#include `"base/time/time.h`"`n#include `"extensions/browser/event_router.h`"")
 #     c) le navigateur applique le thème : couleurs redessinées, mode clair pour « Clair », sombre sinon
 Insert-Before "chrome\browser\extensions\component_loader.cc" "ExtensionId ComponentLoader::AddOrReplace(const base::FilePath& path) {" @'
 // HALO: storage_frontend.cc
@@ -485,11 +531,57 @@ static void HaloApplyTheme(content::BrowserContext* context,
   ui::NativeTheme::GetInstanceForNativeUi()->NotifyOnNativeThemeUpdated();
 }
 
+// HALO (Patch 22) : storage_frontend.cc
+base::RepeatingCallback<void(content::BrowserContext*, const std::string&,
+                            base::OnceCallback<void(int)>)>&
+HaloCommandCallback();
+
+// HALO: <dossier de Halo>\HaloMaj.exe --maj (le programme de la tache Windows), attend la fin.
+// -1 : programme absent (Halo pas installe par Halo-setup.exe), -2 : lancement impossible.
+static int HaloRunUpdater() {
+  base::FilePath exe_dir;
+  if (!base::PathService::Get(base::DIR_EXE, &exe_dir)) {
+    return -1;
+  }
+  const base::FilePath updater =
+      exe_dir.DirName().Append(FILE_PATH_LITERAL("HaloMaj.exe"));
+  if (!base::PathExists(updater)) {
+    return -1;
+  }
+  base::CommandLine command_line(updater);
+  command_line.AppendSwitch("maj");
+  base::LaunchOptions options;
+  options.start_hidden = true;
+  base::Process process = base::LaunchProcess(command_line, options);
+  if (!process.IsValid()) {
+    return -2;
+  }
+  int code = -3;
+  if (!process.WaitForExitWithTimeout(base::Minutes(30), &code)) {
+    return -3;
+  }
+  return code;
+}
+
+static void HaloRunCommand(content::BrowserContext* context,
+                           const std::string& command,
+                           base::OnceCallback<void(int)> done) {
+  if (command == "maj") {
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE,
+        {base::MayBlock(), base::WithBaseSyncPrimitives(),
+         base::TaskPriority::USER_VISIBLE},
+        base::BindOnce(&HaloRunUpdater), std::move(done));
+  } else if (command == "relancer") {
+    chrome::AttemptRestart();  // rouvre les onglets, applique la nouvelle version
+  }
+}
+
 '@
-Replace-Once "chrome\browser\extensions\component_loader.cc" "  // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core`n" "  // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core`n  HaloThemeChangedCallback() = base::BindRepeating(&HaloApplyTheme);`n"
+Replace-Once "chrome\browser\extensions\component_loader.cc" "  // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core`n" "  // HALO: composant Halo (accueil, reglages, raccourcis), <chrome.exe>\halo_extensions\halo-core`n  HaloThemeChangedCallback() = base::BindRepeating(&HaloApplyTheme);`n  HaloCommandCallback() = base::BindRepeating(&HaloRunCommand);`n"
 $f = "chrome\browser\extensions\component_loader.cc"
 $t = Read-Src $f
-Write-Src $f $t.Replace('#include "chrome/browser/profiles/profile.h"', "#include `"chrome/browser/profiles/profile.h`"`n#include `"chrome/browser/themes/theme_service.h`"`n#include `"chrome/browser/themes/theme_service_factory.h`"`n#include `"components/prefs/pref_service.h`"`n#include `"ui/color/color_provider_manager.h`"`n#include `"ui/native_theme/native_theme.h`"")
+Write-Src $f $t.Replace('#include "chrome/browser/profiles/profile.h"', "#include `"chrome/browser/profiles/profile.h`"`n#include `"base/command_line.h`"`n#include `"base/process/launch.h`"`n#include `"base/process/process.h`"`n#include `"base/task/thread_pool.h`"`n#include `"chrome/browser/lifetime/application_lifetime.h`"`n#include `"chrome/browser/themes/theme_service.h`"`n#include `"chrome/browser/themes/theme_service_factory.h`"`n#include `"components/prefs/pref_service.h`"`n#include `"ui/color/color_provider_manager.h`"`n#include `"ui/native_theme/native_theme.h`"")
 
 # --- Patch 14 : pas de bandeau "Les clés API Google sont manquantes" (Halo n'utilise pas la synchro Google)
 Replace-Once "chrome\browser\ui\startup\infobar_utils.cc" "  if (!google_apis::HasAPIKeyConfigured()) {" "  static const bool kHaloApiKeysInfoBar = false;  // HALO`n  if (kHaloApiKeysInfoBar && !google_apis::HasAPIKeyConfigured()) {"
@@ -514,8 +606,8 @@ Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyMod
 
 # --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
 #     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
-#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63 ; 1.0.6 = .64 ; 1.0.7 = .65
-Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=65"
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63 ; 1.0.6 = .64 ; 1.0.7 = .65 ; 1.0.8 = .66
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=66"
 
 # --- Patch 19 : menu "pièce de puzzle" sans crash quand il ne contient que les modules Halo (cachés, Patch 2).
 #     Chromium refermait le menu "vide" avant même de l'avoir créé -> plantage. On l'affiche quand même
