@@ -35,7 +35,11 @@ $fauxMajLog = Join-Path (Split-Path $fauxMaj) 'HaloMaj-test.txt'
 Remove-Item $fauxMaj, $fauxMajLog -Force -EA SilentlyContinue
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe "/out:$fauxMaj" "$PSScriptRoot\tests\faux-HaloMaj.cs" | Out-Null
 $env:HALO_FAUX_MAJ = $fauxMajLog
-Start-Process $Exe -ArgumentList "--user-data-dir=$Profil", "--remote-debugging-port=$Port", '--no-first-run', '--mute-audio', 'about:blank'
+# test d'import : faux profil « Chrome » (tests\import-test), jamais les vraies données de ce PC
+$env:HALO_IMPORT_TEST_DIR = "$PSScriptRoot\tests\import-test"
+# Halo continue de se dessiner caché derrière d'autres fenêtres (couleurs mesurées sans le mettre devant)
+Start-Process $Exe -ArgumentList "--user-data-dir=$Profil", "--remote-debugging-port=$Port", '--no-first-run', '--mute-audio',
+  '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', 'about:blank'
 Start-Sleep 8
 
 # ---------- tests dans les pages ----------
@@ -56,6 +60,11 @@ Add-Type -Namespace HaloTest -Name U -ReferencedAssemblies System.Drawing -Membe
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);
 [DllImport("user32.dll")] public static extern bool GetCursorPos(out System.Drawing.Point p);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool PrintWindow(System.IntPtr h, System.IntPtr hdc, uint f);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr h, out RECT r);
+[DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
+public struct RECT { public int L, T, R, B; }
+public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
 '@
 function Get-Mix([int]$a, [int]$b, [double]$t) {   # comme color_utils::AlphaBlend(b, a, t)
   $r = 0; foreach ($sh in 16, 8, 0) { $ca = ($a -shr $sh) -band 255; $cb = ($b -shr $sh) -band 255; $r = $r -bor ([int][math]::Round($cb * $t + $ca * (1 - $t)) -shl $sh) }; $r
@@ -78,27 +87,36 @@ if (-not $win) {
   Add-Resultat 'Icônes épinglées' ($bouclier -and $reglages) "Bouclier=$bouclier Réglages=$reglages"
   # ---------- la barre du haut suit le thème Halo (Patch 13) : couleur réelle à l'écran ----------
   [void][HaloTest.U]::SetProcessDPIAware()
-  $themes = @{ rouge = @('14070a', 'ff2d55'); clair = @('ffffff', '5b5bd6'); neon = @('0d0b1e', '7c5cff') }
+  # thème -> @(clé envoyée, fond, accent) ; « perso » : thème sur mesure (fond = 7 % de l'accent sur #0b0b12)
+  $themes = [ordered]@{ rouge = @('rouge', 0x14070a, 0xff2d55); clair = @('clair', 0xffffff, 0x5b5bd6)
+    perso = @('c:ff8800:2266ff', (Get-Mix 0x0b0b12 0xff8800 0.07), 0xff8800); neon = @('neon', 0x0d0b1e, 0x7c5cff) }
   $rel = $btns | Where-Object { $_.Current.Name -eq 'Actualiser' } | Select-Object -First 1
+  $hwnd = [IntPtr]$win.Current.NativeWindowHandle
   $okTheme = $true; $det = @()
-  foreach ($th in 'rouge', 'clair', 'neon') {
-    $ErrorActionPreference = 'Continue'; & $node "$PSScriptRoot\tests\set-theme.mjs" $Port $th 2>$null | Out-Null; $ErrorActionPreference = 'Stop'
-    [void][HaloTest.U]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle); Start-Sleep 2
-    $wr = $win.Current.BoundingRectangle; $rr = $rel.Current.BoundingRectangle
-    $y = [int]($rr.Y + $rr.Height / 2); $x0 = [int]($rr.Right + 2); $w = [int]($wr.Right - 300 - $x0)
-    $bmp = New-Object System.Drawing.Bitmap $w, 1
-    $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($x0, $y, 0, 0, $bmp.Size); $g.Dispose()
-    $compte = @{}; for ($i = 0; $i -lt $w; $i++) { $c = $bmp.GetPixel($i, 0).ToArgb() -band 0xFFFFFF; $compte[$c]++ }
-    $bmp.Dispose()
+  foreach ($th in $themes.Keys) {
+    $ErrorActionPreference = 'Continue'; & $node "$PSScriptRoot\tests\set-theme.mjs" $Port $themes[$th][0] 2>$null | Out-Null; $ErrorActionPreference = 'Stop'
+    Start-Sleep 2
+    # image de la fenêtre de Halo (PrintWindow : même cachée, sans toucher à l'écran de l'utilisateur)
+    $wr = New-Object HaloTest.U+RECT; [void][HaloTest.U]::GetWindowRect($hwnd, [ref]$wr)
+    $full = New-Object System.Drawing.Bitmap ($wr.R - $wr.L), ($wr.B - $wr.T)
+    $g = [System.Drawing.Graphics]::FromImage($full); $dc = $g.GetHdc(); [void][HaloTest.U]::PrintWindow($hwnd, $dc, 2); $g.ReleaseHdc($dc); $g.Dispose()
+    $rr = $rel.Current.BoundingRectangle
+    $y = [int]($rr.Y + $rr.Height / 2) - $wr.T; $x0 = [int]($rr.Right + 2) - $wr.L; $x1 = $wr.R - $wr.L - 300
+    $compte = @{}; for ($i = $x0; $i -lt $x1; $i++) { $c = $full.GetPixel($i, $y).ToArgb() -band 0xFFFFFF; $compte[$c]++ }
+    $full.Dispose()
     $mode = ($compte.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key
-    $page = [Convert]::ToInt32($themes[$th][0], 16); $a1 = [Convert]::ToInt32($themes[$th][1], 16)
+    $page = [int]$themes[$th][1]; $a1 = [int]$themes[$th][2]
     $attendus = @($page, (Get-Mix $page $a1 0.09))   # fond de la barre d'adresse ou de la barre d'outils
     $proche = [bool]($attendus | Where-Object { (Get-Ecart $_ $mode) -le 12 })
     $okTheme = $okTheme -and $proche; $det += ('{0}={1:x6}' -f $th, $mode)
   }
   Add-Resultat 'Barre du haut suit le thème' $okTheme ($det -join ' ')
   $ext = $btns | Where-Object { $_.Current.Name -match 'Extensions' } | Select-Object -First 1
+  # vrais clics de souris : seulement si personne n'utilise le PC (sinon on gênerait l'utilisateur)
+  $li = New-Object HaloTest.U+LASTINPUTINFO; $li.cbSize = 8; [void][HaloTest.U]::GetLastInputInfo([ref]$li)
+  $inactif = ([Environment]::TickCount - $li.dwTime) / 1000
   if (-not $ext) { Add-Resultat 'Menu Extensions' $false 'bouton introuvable' }
+  elseif ($inactif -lt 60) { Add-Resultat 'Menu Extensions' $true "sauté : le PC est utilisé (vrais clics de souris)" $true }
   else {
     $pidWin = $win.Current.ProcessId; $vivant = $true
     $old = New-Object System.Drawing.Point; [void][HaloTest.U]::GetCursorPos([ref]$old)

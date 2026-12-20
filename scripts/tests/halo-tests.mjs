@@ -68,7 +68,8 @@ await run("Pages des Paramètres", async () => {
 // ---------- 2. YouTube : pas de pub, la vidéo se lit ----------
 const YT_STATE = `(() => { const p = document.querySelector('#movie_player'); let r = null; try { r = p && p.getPlayerResponse ? p.getPlayerResponse() : null; } catch (e) {}
   const v = document.querySelector('video.html5-main-video');
-  return { url: location.pathname + location.search, ad: !!p && p.classList.contains('ad-showing'), adPl: r ? (r.adPlacements || []).length : null,
+  return { url: location.pathname + location.search, ad: !!p && p.classList.contains('ad-showing'), adPl: (r ? (r.adPlacements || []).length + (r.playerAds || []).length : 0) +
+      (window.ytInitialPlayerResponse ? (window.ytInitialPlayerResponse.adPlacements || []).length + (window.ytInitialPlayerResponse.playerAds || []).length : 0),
     t: v ? v.currentTime : 0, paused: v ? v.paused : null, halo: !!window.__haloYouTube,
     enforce: !!document.querySelector('ytd-enforcement-message-view-model') }; })()`;
 async function refuseConsent(p) {
@@ -82,9 +83,11 @@ async function refuseConsent(p) {
 }
 await run("YouTube", async () => {
   const p = await open();
-  await p.go("https://www.youtube.com/watch?v=kJQP7kiw5Fk", 6000);
+  // vidéo qui a des pubs même sans compte (vue chez l'utilisateur le 2026-12-20)
+  const VID = "https://www.youtube.com/watch?v=TDuD9PG2N50";
+  await p.go(VID, 6000);
   // la fenêtre cookies de YouTube met la vidéo en pause tant qu'on n'a pas choisi : on refuse, puis on recharge
-  if (await refuseConsent(p)) await p.go("https://www.youtube.com/watch?v=kJQP7kiw5Fk", 7000);
+  if (await refuseConsent(p)) await p.go(VID, 7000);
   await p.send("Page.bringToFront");
   let a = await p.ev(YT_STATE);
   let note = "";
@@ -92,7 +95,9 @@ await run("YouTube", async () => {
     await p.ev(`document.querySelector('#movie_player')?.playVideo?.()`); await sleep(1500);
     a = await p.ev(YT_STATE); note = " (lancée à la main)";
   }
-  await sleep(6000); const b = await p.ev(YT_STATE);
+  // lecture : au moins 3 s de vidéo lues en 15 s maximum (la page peut mettre un peu à démarrer)
+  let b = a;
+  for (let i = 0; i < 15 && !(b.t > a.t + 3 && !b.paused); i++) { await sleep(1000); b = await p.ev(YT_STATE); if (b.ad) break; }
   const plays = b.t > a.t + 3 && !b.paused;
   result("YouTube : vidéo sans pub", !a.ad && !b.ad && a.adPl === 0 && b.halo && !b.enforce && plays,
     `pub=${a.ad || b.ad} pubsProgrammées=${a.adPl} lecture ${a.t.toFixed(1)}→${b.t.toFixed(1)} s${note}, protection=${b.halo}, antiAdblock=${b.enforce}`);

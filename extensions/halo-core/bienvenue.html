@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Bienvenue dans Halo</title>
+<link rel="icon" href="img/halo_32.png">
+<link rel="stylesheet" href="bienvenue.css">
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+<main>
+  <div id="dots"><i></i><i></i><i></i><i></i></div>
+
+  <!-- 1. thème -->
+  <section class="step" id="s1">
+    <img src="icon.png" alt="" class="logo">
+    <h1>Bienvenue dans Halo</h1>
+    <p class="sub">Sans pubs, sans traqueurs, à tes couleurs. Choisis ton style, tu pourras le changer quand tu veux.</p>
+    <div id="themes"></div>
+    <div id="perso"><span>Ou tes couleurs :</span><input type="color" id="perso1" value="#7c5cff"><input type="color" id="perso2" value="#00e5ff"></div>
+    <div class="actions"><button class="go" data-next>Suivant</button></div>
+  </section>
+
+  <!-- 2. import -->
+  <section class="step" id="s2" hidden>
+    <h1>Garde tes favoris</h1>
+    <p class="sub">Halo peut reprendre les favoris et l'historique de ton ancien navigateur. Rien ne quitte ton PC.</p>
+    <div id="navs"><p class="wait">Recherche des navigateurs installés…</p></div>
+    <p class="note" id="importNote"></p>
+    <div class="actions"><button class="skip" data-next>Passer</button><button class="go" data-next id="s2next" hidden>Suivant</button></div>
+  </section>
+
+  <!-- 3. navigateur par défaut -->
+  <section class="step" id="s3" hidden>
+    <h1>Halo par défaut ?</h1>
+    <p class="sub">Les liens que tu ouvres (Discord, mails, documents…) s'ouvriront dans Halo, avec la protection contre les pubs et les traqueurs.</p>
+    <button class="go big" id="defaut">Définir Halo par défaut</button>
+    <p class="note">Windows ouvre ses Paramètres : choisis <b>Halo</b> dans la liste des navigateurs, puis reviens ici.</p>
+    <div class="actions"><button class="skip" data-next>Plus tard</button><button class="go" data-next>Suivant</button></div>
+  </section>
+
+  <!-- 4. prêt -->
+  <section class="step" id="s4" hidden>
+    <h1>C'est prêt !</h1>
+    <ul class="tips">
+      <li><b>🛡️ Le bouclier</b> en haut à droite montre ce qui est bloqué sur chaque site.</li>
+      <li><b>🎨 La palette</b> en bas à droite de l'accueil change le thème, le fond d'écran et les widgets (météo, notes…).</li>
+      <li><b>⚡ Les raccourcis</b> : tape <kbd>!yt</kbd> chat dans la barre d'adresse pour chercher sur YouTube, <kbd>!w</kbd> pour Wikipédia…</li>
+      <li><b>⭐ Tes favoris</b> : la barre s'affiche et se cache avec <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>B</kbd>.</li>
+    </ul>
+    <div class="actions"><button class="go big" id="fin">Commencer à naviguer</button></div>
+  </section>
+</main>
+<script type="module" src="bienvenue.js"></script>
+</body>
+</html>

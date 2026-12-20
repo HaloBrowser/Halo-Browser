@@ -90,6 +90,23 @@ export const THEMES = {
   clair:  { n: "Clair", a1: "#5b5bd6", a2: "#0ea5e9", fg: "#1b1b2f", glass: "rgba(0,0,0,.07)", page: "#ffffff", bg1: "rgba(244,244,251,.98)", bg2: "rgba(228,231,245,.98)", inp: "rgba(255,255,255,.85)" }
 };
 
+// Thème sur mesure : clé « c:RRGGBB:RRGGBB » (2 couleurs). Toujours sombre ; le navigateur calcule
+// la barre du haut avec les mêmes formules (Patch 13, chrome_color_mixers.cc).
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const toHex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+export const mixHex = (a, b, t) => { const x = hex(a), y = hex(b); return toHex(x.map((v, i) => v + (y[i] - v) * t)); };
+const rgba = (h, a) => `rgba(${hex(h).join(",")},${a})`;
+export const customKey = (a1, a2) => `c:${a1.slice(1)}:${a2.slice(1)}`.toLowerCase();
+export function themeOf(key) {
+  if (THEMES[key]) return THEMES[key];
+  const m = /^c:([0-9a-f]{6}):([0-9a-f]{6})$/i.exec(key || "");
+  if (!m) return THEMES.neon;
+  const a1 = "#" + m[1].toLowerCase(), a2 = "#" + m[2].toLowerCase();
+  const page = mixHex("#0b0b12", a1, .07);
+  return { n: "Sur mesure", a1, a2, fg: mixHex("#f2f2f7", a1, .06), glass: "rgba(255,255,255,.08)", page,
+           bg1: rgba(mixHex(page, a1, .22), .92), bg2: rgba(mixHex(page, a1, .06), .95), inp: "rgba(0,0,0,.35)" };
+}
+
 export const DEFAULT_SITES = [
   "https://www.youtube.com", "https://claude.ai", "https://www.perplexity.ai", "https://github.com",
   "https://discord.com/app", "https://fr.wikipedia.org", "https://www.reddit.com", "https://www.twitch.tv"

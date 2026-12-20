@@ -86,6 +86,16 @@ const syncBarTheme = async () => {
 };
 chrome.runtime.onInstalled.addListener(syncBarTheme);
 chrome.runtime.onStartup.addListener(syncBarTheme);
+
+// Écran de bienvenue (thème, import depuis Chrome / Edge / Opera…, navigateur par défaut) :
+// une seule fois, au premier lancement d'un nouveau profil (pas après une mise à jour).
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== "install") return;
+  const { bienvenue } = await chrome.storage.local.get("bienvenue");
+  if (bienvenue) return;
+  await chrome.storage.local.set({ bienvenue: true });
+  chrome.tabs.create({ url: chrome.runtime.getURL("bienvenue.html"), active: true });
+});
 syncAntiFp();
 // réglages changés dans le panneau -> règles mises à jour
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && (c.cleanUrls || c.gpc)) installRules(); });

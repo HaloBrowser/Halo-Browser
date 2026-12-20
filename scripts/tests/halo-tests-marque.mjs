@@ -61,6 +61,54 @@ export default async function ({ open, result, run, sleep }) {
     result("Accueil suit le thème en direct", foret === "rgb(7, 19, 12)" && neon === "rgb(13, 11, 30)", `avant ${avant}, forêt ${foret}, néon ${neon}`);
   });
 
+  const CORE = "miefahhbeccjbcphkajpnohlhmecagdm";
+  // ---------- écran de bienvenue ouvert au premier lancement ----------
+  await run("Écran de bienvenue", async () => {
+    const tabs = await (await fetch(`http://127.0.0.1:${process.argv[2]}/json/list`)).json();
+    const ouvert = tabs.some(t => t.url.startsWith(`chrome-extension://${CORE}/bienvenue.html`));
+    const p = await open(`chrome-extension://${CORE}/bienvenue.html`); await sleep(1500);
+    const etat = await p.ev(`({ themes: document.querySelectorAll(".th").length, titre: document.querySelector("#s1 h1").textContent })`);
+    await p.close();
+    result("Écran de bienvenue", ouvert && etat.themes === 7, `ouvert au 1er lancement=${ouvert}, ${etat.themes} thèmes, « ${etat.titre} »`);
+  });
+
+  // ---------- import depuis « Chrome » (faux profil tests\import-test : 3 favoris, 2 pages d'historique) ----------
+  await run("Import d'un autre navigateur", async () => {
+    const p = await open(`chrome-extension://${CORE}/bienvenue.html%23importer`);   // %23 = « # » (sinon perdu dans /json/new)
+    for (let i = 0; i < 30 && !(await p.ev(`document.querySelectorAll(".nav").length`)); i++) await sleep(500);
+    const liste = await p.ev(`[...document.querySelectorAll(".nav")].map(n => n.querySelector(".tx").innerText.replace(/\\n/g, " : "))`);
+    const ligne = await p.ev(`[...document.querySelectorAll(".nav")].findIndex(n => /Google Chrome/.test(n.innerText))`);
+    await p.ev(`document.querySelectorAll(".nav button")[${ligne}].click()`);
+    let res = null;
+    for (let i = 0; i < 40 && !res; i++) { await sleep(500); res = await p.ev(`chrome.storage.local.get("importRes").then(r => r.importRes || null)`); }
+    await sleep(1000);
+    await p.close();
+    // les favoris sont bien dans Halo (gestionnaire de favoris)
+    const bm = await open("chrome://bookmarks/"); await sleep(2000);
+    // « Exemple Halo 2 » doit rester dans son sous-dossier « Dossier test »
+    const favs = await bm.ev(`(async () => {
+      const x = await chrome.bookmarks.search("exemple-import-halo");
+      return Promise.all(x.map(async b => b.title + " (" + (await chrome.bookmarks.get(b.parentId))[0].title + ")"));
+    })()`);
+    await bm.close();
+    result("Import d'un autre navigateur", liste.some(l => /Google Chrome.*3 favoris/.test(l)) && res && res.ok && res.favoris === 3 && res.historique === 2 && favs.length === 3 && favs.includes("Exemple Halo 2 (Dossier test)"),
+      `liste : ${liste.join(" | ")} → favoris ${res && res.favoris}, historique ${res && res.historique}, dans Halo : ${favs.join(", ")}`);
+  });
+
+  // ---------- accueil : image du jour, météo, notes, graphique ----------
+  await run("Accueil : fond d'écran et widgets", async () => {
+    const panel = await open(`chrome-extension://${CORE}/panel.html`); await sleep(1000);
+    await panel.ev(`chrome.storage.local.set({ accueil: { fond: "jour", flou: 4, sombre: 40, widgets: { stats: true, semaine: true, meteo: true, notes: true }, ville: { nom: "Lausanne", lat: 46.516, lon: 6.633 } } })`);
+    const home = await open(`chrome-extension://${CORE}/home.html`); await sleep(7000);
+    const e = await home.ev(`({ fond: document.getElementById("wall").classList.contains("on") && /wikimedia/.test(document.getElementById("wall").style.backgroundImage),
+      credit: document.getElementById("wallCredit").textContent.slice(0, 50), meteo: document.getElementById("meteo").innerText.replace(/\\n/g, " "),
+      notes: !document.getElementById("notes").hidden, barres: document.querySelectorAll("#semaine .bar").length })`);
+    await home.close();
+    await panel.ev(`chrome.storage.local.remove(["accueil", "fondJour", "meteoCache"])`); await panel.close();
+    result("Accueil : fond d'écran et widgets", e.fond && /°/.test(e.meteo) && e.notes && e.barres === 7,
+      `image du jour=${e.fond} (« ${e.credit}… »), météo « ${e.meteo} », notes=${e.notes}, graphique ${e.barres} jours`);
+  });
+
   // ---------- « Mettre à jour » dans Halo lance le programme de mise à jour (faux HaloMaj.exe de 08) ----------
   await run("Mise à jour dans Halo", async () => {
     const fs = await import("node:fs");

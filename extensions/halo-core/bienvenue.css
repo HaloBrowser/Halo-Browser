@@ -1,0 +1,64 @@
+/* Écran de bienvenue de Halo (premier lancement, et « Importer » depuis les réglages) */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--a1:#7c5cff;--a2:#00e5ff;--page:#0d0b1e;--fg:#fff;--glass:rgba(255,255,255,.08);
+  --muted:color-mix(in srgb,var(--fg) 62%,transparent);--line:color-mix(in srgb,var(--fg) 13%,transparent)}
+html,body{min-height:100%}
+body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--page);color:var(--fg);
+  font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;transition:background .4s}
+.blob{position:fixed;width:55vmax;height:55vmax;border-radius:50%;filter:blur(90px);opacity:.33;pointer-events:none}
+.b1{background:var(--a1);top:-25vmax;left:-15vmax;animation:f1 22s ease-in-out infinite alternate}
+.b2{background:var(--a2);bottom:-30vmax;right:-15vmax;opacity:.22;animation:f2 26s ease-in-out infinite alternate}
+@keyframes f1{to{transform:translate(12vmax,8vmax) scale(1.1)}}
+@keyframes f2{to{transform:translate(-10vmax,-6vmax) scale(.95)}}
+.grain{position:fixed;inset:0;pointer-events:none;opacity:.05;background-image:radial-gradient(var(--fg) .5px,transparent .5px);background-size:3px 3px}
+main{position:relative;width:min(640px,90vw);padding:40px 44px 34px;border-radius:28px;background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(24px);box-shadow:0 20px 70px rgba(0,0,0,.35)}
+#dots{display:flex;gap:8px;justify-content:center;margin-bottom:26px}
+#dots[hidden]{display:none}
+#dots i{width:8px;height:8px;border-radius:99px;background:var(--line);transition:width .3s,background .3s}
+#dots i.on{width:26px;background:linear-gradient(90deg,var(--a1),var(--a2))}
+#dots i.done{background:color-mix(in srgb,var(--a2) 60%,transparent)}
+.step{display:flex;flex-direction:column;align-items:center;text-align:center;animation:in .45s cubic-bezier(.2,.8,.2,1)}
+.step[hidden]{display:none}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.logo{width:76px;height:76px;margin-bottom:14px;filter:drop-shadow(0 0 24px color-mix(in srgb,var(--a1) 60%,transparent))}
+h1{font:600 32px/1.15 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin-bottom:10px;
+  background:linear-gradient(135deg,var(--fg) 40%,var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);font-size:15px;line-height:1.5;max-width:470px;margin-bottom:24px}
+.note{color:var(--muted);font-size:13px;line-height:1.5;margin-top:12px;max-width:470px}
+.note b{color:var(--fg)}
+#themes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}
+.th{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 10px;border-radius:16px;border:1px solid transparent;
+  background:none;color:var(--fg);font:inherit;font-size:13px;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.th:hover{background:var(--glass);transform:translateY(-2px)}
+.th.on{background:var(--glass);border-color:color-mix(in srgb,var(--a2) 70%,transparent)}
+.th i{width:42px;height:42px;border-radius:50%;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#perso{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;font-size:13px;color:var(--muted)}
+#perso.on span{color:var(--fg);font-weight:600}
+#perso input{width:38px;height:28px;border:1px solid var(--line);border-radius:9px;background:none;padding:2px;cursor:pointer}
+.actions{display:flex;gap:10px;justify-content:center;margin-top:28px;width:100%}
+button{font:inherit;cursor:pointer}
+.go{border:0;border-radius:999px;padding:11px 28px;font-size:15px;font-weight:600;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2));
+  box-shadow:0 8px 28px color-mix(in srgb,var(--a1) 40%,transparent);transition:filter .2s,transform .2s}
+.go:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.go:disabled{opacity:.55;pointer-events:none}
+.go.big{padding:14px 34px;font-size:16px}
+.go[hidden],.skip[hidden]{display:none}
+.skip{border:1px solid var(--line);border-radius:999px;padding:11px 24px;font-size:15px;color:var(--muted);background:none}
+.skip:hover{color:var(--fg);background:var(--glass)}
+#navs{display:flex;flex-direction:column;gap:10px;width:100%}
+.wait{color:var(--muted);font-size:14px;padding:18px}
+.nav{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:var(--glass);border:1px solid var(--line);text-align:left}
+.nav .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;font-size:17px;color:#fff;flex:none}
+.nav .tx{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.nav .tx b{font-size:15px}
+.nav .tx span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav button{border:0;border-radius:999px;padding:8px 18px;font-size:13px;font-weight:600;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2));flex:none}
+.nav button:disabled{opacity:.6}
+.nav.ok{border-color:color-mix(in srgb,#34c759 60%,transparent)}
+.nav.ok button{background:#34c759}
+.tips{list-style:none;display:flex;flex-direction:column;gap:12px;text-align:left;width:100%;margin:6px 0 4px}
+.tips li{padding:12px 16px;border-radius:14px;background:var(--glass);font-size:14px;line-height:1.45;color:var(--muted)}
+.tips b{color:var(--fg)}
+kbd{font:600 12px "Segoe UI",system-ui;padding:2px 7px;border-radius:6px;border:1px solid var(--line);background:var(--glass);color:var(--fg)}
+@media (prefers-reduced-motion:reduce){.blob,.step{animation:none}}

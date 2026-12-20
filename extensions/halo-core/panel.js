@@ -1,5 +1,5 @@
 // Panneau Réglages de Halo (panneau latéral, bouton engrenage en haut à droite)
-import { BANGS, THEMES } from "./shields.js";
+import { BANGS, THEMES, themeOf, customKey } from "./shields.js";
 import { HALO_VERSION, RELEASES_PAGE, checkUpdate, isNewer, updatesEnabled, startUpdate, restartHalo, updateView, UPDATE_KEYS } from "./update.js";
 import { syncAntiFp } from "./antifp-reg.js";
 
@@ -15,9 +15,11 @@ $("ver").textContent = "Halo " + HALO_VERSION;
 
 // ---------- Thème ----------
 function applyTheme(key) {
-  const t = THEMES[key] || THEMES.neon, r = document.documentElement.style;
+  const t = themeOf(key), r = document.documentElement.style;
   for (const k of ["a1", "a2", "page", "fg", "glass", "bg1", "bg2", "inp"]) r.setProperty("--" + k, t[k]);
-  document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("on", s.dataset.k === key));
+  const perso = /^c:/.test(key || "");
+  document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("on", perso ? s.dataset.k === "perso" : s.dataset.k === key));
+  if (perso) { $("perso1").value = t.a1; $("perso2").value = t.a2; persoSwatch.style.background = `linear-gradient(135deg,${t.a1},${t.a2})`; }
 }
 for (const [k, t] of Object.entries(THEMES)) {
   const s = document.createElement("div");
@@ -26,6 +28,14 @@ for (const [k, t] of Object.entries(THEMES)) {
   s.onclick = () => { chrome.storage.local.set({ theme: k }); applyTheme(k); toast("Thème " + t.n); };
   $("themes").appendChild(s);
 }
+// thème sur mesure : 2 couleurs au choix (la barre du haut suit aussi)
+const persoSwatch = document.createElement("div");
+persoSwatch.className = "swatch perso"; persoSwatch.dataset.k = "perso"; persoSwatch.title = "Sur mesure : tes 2 couleurs";
+persoSwatch.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+persoSwatch.onclick = () => $("perso").hidden = !$("perso").hidden;
+$("themes").appendChild(persoSwatch);
+const setPerso = () => { const k = customKey($("perso1").value, $("perso2").value); chrome.storage.local.set({ theme: k }); applyTheme(k); };
+for (const id of ["perso1", "perso2"]) $(id).addEventListener("change", () => { setPerso(); toast("Thème sur mesure"); });
 
 // ---------- Réglages enregistrés (boucliers) ----------
 const DEF = { theme: "neon", cleanUrls: true, gpc: true };

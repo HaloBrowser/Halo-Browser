@@ -37,6 +37,12 @@ h3 { margin-bottom:10px; font-size:11px; font-weight:600; letter-spacing:.08em; 
 .swatch { width:32px; height:32px; border-radius:50%; cursor:pointer; position:relative; transition:transform .15s var(--ease);
   box-shadow:0 4px 14px rgba(0,0,0,.3); }
 .swatch:hover { transform:scale(1.1); }
+.swatch.perso { display:grid; place-items:center; color:var(--fg); background:conic-gradient(#ff2d55,#ffb86c,#a3e635,#30d5c8,#0a84ff,#7c5cff,#ff5fa2,#ff2d55); }
+.swatch.perso svg { width:16px; height:16px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+#perso { display:flex; gap:14px; margin:10px 0 4px; font-size:12px; color:var(--muted); }
+#perso[hidden] { display:none; }
+#perso label { display:flex; align-items:center; gap:8px; cursor:pointer; }
+#perso input { width:34px; height:26px; border:1px solid var(--line); border-radius:8px; background:none; padding:2px; cursor:pointer; }
 .swatch.on::after { content:""; position:absolute; inset:-4px; border-radius:50%; border:2px solid var(--fg); }
 
 input[type=checkbox] { appearance:none; flex:none; width:38px; height:22px; border-radius:99px; position:relative; cursor:pointer;

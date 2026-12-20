@@ -29,6 +29,17 @@
   const looksLikePlayer = r => r && typeof r === 'object' &&
     (Array.isArray(r) || 'adPlacements' in r || 'playerAds' in r || 'adSlots' in r || 'playerResponse' in r || 'endpoint' in r);
 
+  // Données de la vidéo écrites dans la page à l'ouverture (var ytInitialPlayerResponse = {...}) :
+  // pas de JSON.parse ici, donc on les nettoie au moment où la page les enregistre
+  try {
+    let initial;
+    Object.defineProperty(window, 'ytInitialPlayerResponse', {
+      configurable: true, enumerable: true,
+      get() { return initial; },
+      set(v) { try { clean(v); } catch (e) {} initial = v; }
+    });
+  } catch (e) {}
+
   // JSON.parse : la plupart des réponses passent par là
   try {
     JSON.parse = new Proxy(JSON.parse, {
@@ -71,7 +82,8 @@
     const player = document.querySelector('#movie_player, .html5-video-player');
     if (!player) return;
     const video = player.querySelector('video');
-    const ad = player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting');
+    const ad = player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting') ||
+      !!player.querySelector('.ytp-ad-player-overlay-layout, .ytp-ad-player-overlay');
     if (ad && video) {
       if (!video.muted) { video.muted = true; mutedByHalo = true; }
       if (isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration - 0.25) {

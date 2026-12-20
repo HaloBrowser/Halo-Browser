@@ -54,6 +54,11 @@ async function flush() {
   const cur = (await chrome.storage.local.get(KEY))[KEY] || { blocked: 0, bytes: 0, ms: 0, since: Date.now() };
   if (add.blocked) {
     cur.blocked += add.blocked; cur.bytes += add.bytes; cur.ms += add.ms;
+    // par jour (graphique de la semaine sur l'accueil) : 14 derniers jours gardés
+    const d = new Date().toLocaleDateString("sv");
+    cur.days = cur.days || {};
+    cur.days[d] = (cur.days[d] || 0) + add.blocked;
+    for (const k of Object.keys(cur.days).sort().slice(0, -14)) delete cur.days[k];
     await chrome.storage.local.set({ [KEY]: cur });
   }
   return cur;

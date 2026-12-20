@@ -7,7 +7,10 @@
 <link rel="stylesheet" href="home.css">
 </head>
 <body>
-<div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+<div id="wall"></div><div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
+<section id="meteo" class="card" hidden></section>
+<section id="notes" class="card" hidden><textarea id="notesTxt" spellcheck="false" placeholder="Notes rapides… (enregistrées toutes seules)"></textarea></section>
+<a id="wallCredit" hidden target="_blank" rel="noopener"></a>
 <div id="upd" hidden role="status">
   <span class="dot"></span>
   <span id="updText"></span>
@@ -27,7 +30,7 @@
   <div id="calc"></div>
   <div id="sites"></div>
 </main>
-<button id="themeBtn" title="Thème de la page d'accueil">
+<button id="themeBtn" title="Personnaliser : thème, fond d'écran, widgets">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7H17c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/></svg>
 </button>
 <section id="stats" hidden>
@@ -37,8 +40,27 @@
     <div><b id="stBytes" class="c2">0</b><span>Bande passante économisée</span></div>
     <div><b id="stTime" class="c3">0</b><span>Temps gagné</span></div>
   </div>
+  <div id="semaine" hidden><div class="bars"></div><span>Pubs et traqueurs bloqués ces 7 derniers jours</span></div>
 </section>
-<div id="themes"></div>
+<div id="themes">
+  <h3>Thème</h3>
+  <div id="thList"></div>
+  <div id="thPerso"><span>Sur mesure</span><input type="color" id="perso1" title="Couleur 1"><input type="color" id="perso2" title="Couleur 2"></div>
+  <h3>Fond d'écran</h3>
+  <div class="seg" id="fondSeg">
+    <button data-f="aucun">Aucun</button><button data-f="jour">Image du jour</button><button data-f="photo">Ma photo</button>
+  </div>
+  <input type="file" id="fondFile" accept="image/*" hidden>
+  <label class="sl" id="flouRow">Flou <input type="range" id="flou" min="0" max="30" step="1"></label>
+  <label class="sl" id="sombreRow">Assombrir <input type="range" id="sombre" min="0" max="80" step="5"></label>
+  <h3>Widgets</h3>
+  <label class="ck"><input type="checkbox" data-w="stats"> Statistiques</label>
+  <label class="ck"><input type="checkbox" data-w="semaine"> Graphique de la semaine</label>
+  <label class="ck"><input type="checkbox" data-w="meteo"> Météo</label>
+  <input id="ville" placeholder="Ta ville (ex. Lausanne)" autocomplete="off" spellcheck="false" hidden>
+  <label class="ck"><input type="checkbox" data-w="notes"> Notes rapides</label>
+  <a id="importLink" href="bienvenue.html#importer">Importer favoris et historique d'un autre navigateur</a>
+</div>
 <script type="module" src="home.js"></script>
 </body>
 </html>
