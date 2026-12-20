@@ -40,15 +40,16 @@ form:focus-within svg{color:var(--a2)}
 .fav img{width:28px;height:28px;border-radius:6px}
 .fav.letter{background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;border:0}
 .name{font-size:12px;color:var(--muted);max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#themeBtn{position:fixed;right:22px;bottom:22px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);
+#themeBtn,#widgetBtn{position:fixed;right:22px;bottom:22px;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);
   background:var(--glass);color:var(--muted);cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(20px);transition:color .2s,box-shadow .2s}
-#themeBtn:hover{color:var(--a2);box-shadow:0 0 20px color-mix(in srgb,var(--a1) 45%,transparent)}
-#themeBtn svg{width:20px;height:20px}
-#themes{position:fixed;right:22px;bottom:74px;z-index:6;display:none;flex-direction:column;gap:6px;padding:12px 14px 14px;border-radius:18px;width:290px;
+#themeBtn:hover,#widgetBtn:hover{color:var(--a2);box-shadow:0 0 20px color-mix(in srgb,var(--a1) 45%,transparent)}
+#widgetBtn{right:74px}
+#themeBtn svg,#widgetBtn svg{width:20px;height:20px}
+#themes,#widgetsMenu{position:fixed;right:22px;bottom:74px;z-index:6;display:none;flex-direction:column;gap:6px;padding:12px 14px 14px;border-radius:18px;width:290px;
   max-height:calc(100vh - 100px);overflow:auto;
   background:color-mix(in srgb,var(--page) 88%,transparent);border:1px solid var(--line);backdrop-filter:blur(20px);font-size:13px}
-#themes h3{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:8px 4px 2px}
-#themes h3:first-child{margin-top:0}
+#themes h3,#widgetsMenu h3{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:8px 4px 2px}
+#themes h3:first-child,#widgetsMenu h3:first-child{margin-top:0}
 #thList{display:grid;grid-template-columns:1fr 1fr;gap:2px}
 #thPerso{display:flex;align-items:center;gap:8px;padding:4px 8px}
 #thPerso span{flex:1;color:var(--fg)}
@@ -80,7 +81,7 @@ body.fond .blob{opacity:0}
 /* widgets : météo (en haut à gauche), notes (en haut à droite), graphique de la semaine (dans les statistiques) */
 .card{position:fixed;top:22px;padding:14px 18px;border-radius:20px;background:var(--glass);border:1px solid var(--line);
   backdrop-filter:blur(20px);box-shadow:0 10px 40px rgba(0,0,0,.25);animation:in .5s cubic-bezier(.2,.8,.2,1)}
-.card[hidden]{display:none}
+.card[hidden],#meteo[hidden],#notes[hidden]{display:none}
 #meteo{left:22px;display:flex;align-items:center;gap:14px;min-width:200px}
 #meteo .ico{font-size:34px;line-height:1}
 #meteo b{font:300 34px/1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
@@ -98,7 +99,8 @@ body.fond .blob{opacity:0}
 #semaine .bar em{font-style:normal;font-size:10px;color:var(--muted)}
 #semaine > span{font-size:11px;color:var(--muted)}
 body:has(#upd:not([hidden])) .card{top:76px}
-#themes.open{display:flex}
+#themes.open,#widgetsMenu.open{display:flex}
+#widgetsMenu{width:250px}
 .th{display:flex;align-items:center;gap:10px;padding:7px 12px 7px 8px;border-radius:12px;border:0;background:none;color:var(--fg);
   font:inherit;font-size:13px;cursor:pointer;text-align:left}
 .th:hover,.th.on{background:var(--glass)}

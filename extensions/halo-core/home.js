@@ -31,8 +31,17 @@ for (const id of ["perso1", "perso2"]) $(id).addEventListener("change", () => {
   const k = customKey($("perso1").value, $("perso2").value);
   chrome.storage.local.set({ theme: k }); applyTheme(k);
 });
-$("themeBtn").onclick = e => { e.stopPropagation(); $("themes").classList.toggle("open"); };
-document.addEventListener("click", e => { if (!$("themes").contains(e.target)) $("themes").classList.remove("open"); });
+// deux menus en bas à droite : Personnaliser (thème, fond) et Widgets ; un seul ouvert à la fois
+const MENUS = { themeBtn: "themes", widgetBtn: "widgetsMenu" };
+for (const [btn, menu] of Object.entries(MENUS)) $(btn).onclick = e => {
+  e.stopPropagation();
+  const open = !$(menu).classList.contains("open");
+  for (const m of Object.values(MENUS)) $(m).classList.remove("open");
+  $(menu).classList.toggle("open", open);
+};
+document.addEventListener("click", e => {
+  for (const m of Object.values(MENUS)) if (!$(m).contains(e.target)) $(m).classList.remove("open");
+});
 chrome.storage.local.get("theme").then(({ theme }) => applyTheme(theme || "neon"));
 // thème changé ailleurs (Réglages Halo, autre onglet) : l'accueil suit tout de suite
 chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && c.theme) applyTheme(c.theme.newValue); });

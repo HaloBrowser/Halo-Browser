@@ -103,6 +103,14 @@ if (popupDir) {
   fs.appendFileSync(bf, "\nimport '../halo-stats.js'; // HALO: statistiques de la page d'accueil\n");
   const mm = JSON.parse(fs.readFileSync(mf, "utf8"));
   if (!mm.permissions.includes("declarativeNetRequestFeedback")) mm.permissions.push("declarativeNetRequestFeedback");
+  // Protection YouTube aussi déclarée dans le manifeste : prête dès le démarrage de Halo.
+  // (les scripts enregistrés « à chaud » plus bas arrivent trop tard pour la 1re page ouverte
+  // au lancement -> pub sur la 1re vidéo, constaté le 2026-12-20). Le script ne s'exécute qu'une fois.
+  mm.content_scripts = mm.content_scripts || [];
+  mm.content_scripts.push({
+    matches: ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://music.youtube.com/*", "https://www.youtube-nocookie.com/*"],
+    js: ["halo-youtube.js"], run_at: "document_start", all_frames: true, world: "MAIN",
+  });
   fs.writeFileSync(mf, JSON.stringify(mm, null, 2) + "\n");
 }
 

@@ -135,6 +135,17 @@ if (-not $win) {
 }
 
 Stop-TestHalo
+
+# ---------- YouTube ouvert comme 1re page au démarrage (même profil, Halo relancé) ----------
+Start-Process $Exe -ArgumentList "--user-data-dir=$Profil", "--remote-debugging-port=$Port", '--no-first-run', '--mute-audio',
+  '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', 'https://www.youtube.com/watch?v=TDuD9PG2N50'
+$ErrorActionPreference = 'Continue'
+& $node "$PSScriptRoot\tests\yt-demarrage.mjs" $Port 2>&1 | ForEach-Object {
+  $l = "$_"
+  if ($l -like 'RESULTAT|*') { $p = $l.Split('|', 4); Add-Resultat $p[1] ($p[2] -ne 'ECHEC') $p[3] ($p[2] -eq 'INFO') }
+}
+$ErrorActionPreference = 'Stop'
+Stop-TestHalo
 $dmp = @(Get-ChildItem "$Profil\Crashpad\reports" -Filter *.dmp -EA SilentlyContinue)
 Add-Resultat 'Aucun plantage' ($dmp.Count -eq 0) "$($dmp.Count) rapport(s) de plantage"
 Remove-Item $fauxMaj, $fauxMajLog -Force -EA SilentlyContinue

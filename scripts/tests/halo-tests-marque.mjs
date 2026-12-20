@@ -104,9 +104,17 @@ export default async function ({ open, result, run, sleep }) {
       credit: document.getElementById("wallCredit").textContent.slice(0, 50), meteo: document.getElementById("meteo").innerText.replace(/\\n/g, " "),
       notes: !document.getElementById("notes").hidden, barres: document.querySelectorAll("#semaine .bar").length })`);
     await home.close();
+    // météo et notes désactivées : leurs cartes doivent être invisibles (pas de rectangle vide)
+    await panel.ev(`chrome.storage.local.set({ accueil: { fond: "aucun", flou: 0, sombre: 35, widgets: { stats: true, semaine: true, meteo: false, notes: false }, ville: null } })`);
+    const h2 = await open(`chrome-extension://${CORE}/home.html`); await sleep(2500);
+    const off = await h2.ev(`({ meteo: getComputedStyle(document.getElementById("meteo")).display, notes: getComputedStyle(document.getElementById("notes")).display,
+      bouton: !!document.getElementById("widgetBtn") })`);
+    await h2.close();
+    e.cache = off.meteo === "none" && off.notes === "none" && off.bouton;
+    e.detailCache = `cartes cachées : météo=${off.meteo} notes=${off.notes}, bouton Widgets=${off.bouton}`;
     await panel.ev(`chrome.storage.local.remove(["accueil", "fondJour", "meteoCache"])`); await panel.close();
-    result("Accueil : fond d'écran et widgets", e.fond && /°/.test(e.meteo) && e.notes && e.barres === 7,
-      `image du jour=${e.fond} (« ${e.credit}… »), météo « ${e.meteo} », notes=${e.notes}, graphique ${e.barres} jours`);
+    result("Accueil : fond d'écran et widgets", e.fond && /°/.test(e.meteo) && e.notes && e.barres === 7 && e.cache,
+      `image du jour=${e.fond} (« ${e.credit}… »), météo « ${e.meteo} », notes=${e.notes}, graphique ${e.barres} jours ; ${e.detailCache}`);
   });
 
   // ---------- « Mettre à jour » dans Halo lance le programme de mise à jour (faux HaloMaj.exe de 08) ----------
