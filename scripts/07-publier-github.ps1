@@ -65,7 +65,7 @@ foreach ($d in 'boucliers', 'branding', 'config', 'extensions', 'installateur', 
 New-Item -ItemType Directory -Force "$dossier\vendor" | Out-Null
 Copy-Item "$HaloRoot\vendor\ubol" "$dossier\vendor\ubol" -Recurse
 Copy-Item "$HaloRoot\lancer-halo.cmd" $dossier
-Get-ChildItem "$HaloRoot\github" -Force | Copy-Item -Destination $dossier -Force
+Get-ChildItem "$HaloRoot\github" -Force | Copy-Item -Destination $dossier -Recurse -Force   # README, LICENSE, NOTICE, docs\ (captures)
 
 Etape "Contrôles de sécurité"
 Get-ChildItem $dossier -Recurse -Force -Include *.pem | Remove-Item -Force
