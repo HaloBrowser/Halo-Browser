@@ -18,6 +18,7 @@ main{position:relative;width:min(680px,88vw);display:flex;flex-direction:column;
 #clock{font:200 104px/1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:2px;margin:6px 0 4px;
   background:linear-gradient(135deg,var(--fg) 30%,var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 0 28px color-mix(in srgb,var(--a1) 55%,transparent));font-variant-numeric:tabular-nums}
+#clock small{font-size:.34em;font-weight:300;letter-spacing:1px;margin-left:.15em}
 #date{color:var(--muted);font-size:17px;margin-bottom:34px}
 #date::first-letter{text-transform:uppercase}
 form{position:relative;width:100%}

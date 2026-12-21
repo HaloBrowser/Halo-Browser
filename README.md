@@ -2,6 +2,8 @@
 
 # Halo
 
+🌍 Français · **[English](README.en.md)**
+
 **Le navigateur rapide, beau et qui te protège : sans pubs, sans traqueurs, à tes couleurs.**
 
 [![Télécharger Halo pour Windows](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-Halo%20pour%20Windows-7c5cff?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/HaloBrowser/Halo-Browser/releases/latest/download/Halo-setup.exe)
@@ -23,6 +25,7 @@
 - ⚡ **Des raccourcis de recherche.** Tape `!yt chat` pour chercher sur YouTube, `!w Suisse` pour Wikipédia, `!gh` pour GitHub, `!tr` pour traduire… La barre de recherche de l'accueil fait aussi calculatrice.
 - 🔄 **Toujours à jour.** Halo se met à jour tout seul. Tu peux aussi le faire en un clic dans les réglages, sans repasser par cette page.
 - 🧩 **Toutes tes extensions.** Halo est basé sur Chromium, comme Brave : les extensions du Chrome Web Store fonctionnent.
+- 🌍 **En français et en anglais.** Halo suit la langue de Windows.
 
 <div align="center">
 

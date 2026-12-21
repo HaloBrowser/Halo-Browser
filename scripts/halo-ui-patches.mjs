@@ -3,6 +3,7 @@
 // Usage : node halo-ui-patches.mjs <dossier src de Chromium>
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SRC = process.argv[2];
 const P = f => path.join(SRC, f);
@@ -70,4 +71,17 @@ for (const f of FILES) {
   t = t.replace(/>Google et vous</g, () => (c++, ">Vous et Halo<"));
   write(f, t);
   console.log(`    ${c} textes remplacés`);
+}
+
+// ---------- 4. textes anglais : mêmes corrections, dans les .pak anglais au moment où ils sont fabriqués ----------
+// (les textes anglais des .grd ne peuvent pas changer : ils servent à numéroter les traductions)
+{
+  const f = "tools/grit/pak_util.py";
+  let t = read(f);
+  const code = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "halo-pak-anglais.py"), "utf8").replace(/\r\n/g, "\n");
+  const a1 = "def _RepackMain(args):", a2 = "  if args.compress:\n    with open(args.output_pak_file, 'wb') as out:";
+  for (const a of [a1, a2]) if (t.split(a).length !== 2) throw new Error("pak_util.py : point d'insertion introuvable : " + a);
+  // (fonctions de remplacement : le code Python contient « $' », que replace() interpréterait)
+  t = t.replace(a1, () => code + "\n\n" + a1).replace(a2, () => "  _HaloEnglish(out_path, args.output_pak_file)  # HALO\n" + a2);
+  write(f, t);
 }

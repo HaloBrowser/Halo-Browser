@@ -1,11 +1,12 @@
 // Fenêtre du bouclier Halo : compteur, autoriser / bloquer pubs et traqueurs site par site, niveau.
 // Parle au moteur d'uBlock Origin Lite (js/background.js) avec ses messages habituels.
+import { T } from "./halo-i18n.js";
 const $ = id => document.getElementById(id);
 const send = msg => chrome.runtime.sendMessage(msg).catch(() => undefined);
 const body = document.body;
 
-const HINT_ON = "Pubs, traqueurs et pubs YouTube bloqués ici.";
-const HINT_OFF = "Pubs et traqueurs autorisés sur ce site.";
+const HINT_ON = T("Pubs, traqueurs et pubs YouTube bloqués ici.", "Ads, trackers and YouTube ads blocked here.");
+const HINT_OFF = T("Pubs et traqueurs autorisés sur ce site.", "Ads and trackers allowed on this site.");
 
 let tab, host, level = 0, lastOn = 2;
 
@@ -13,7 +14,7 @@ function render() {
   const on = level > 0;
   body.classList.toggle("off", !on);
   $("toggle").checked = on;
-  $("state").textContent = on ? "Actif" : "Désactivé";
+  $("state").textContent = on ? T("Actif", "On") : T("Désactivé", "Off");
   $("hint").textContent = on ? HINT_ON : HINT_OFF;
   document.querySelectorAll("#levels button").forEach(b => b.classList.toggle("on", +b.dataset.l === level));
 }
@@ -52,7 +53,7 @@ async function init() {
 
   if (!url || !/^https?:$/.test(url.protocol) || !url.hostname) {
     body.classList.add("nosite");
-    $("site").textContent = "Page du navigateur";
+    $("site").textContent = T("Page du navigateur", "Browser page");
     $("av").textContent = "H";
     return;
   }

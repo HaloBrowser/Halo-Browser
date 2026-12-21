@@ -59,7 +59,8 @@ $files = @(
   "chrome\browser\prefs\browser_prefs.cc",
   "extensions\browser\api\storage\storage_frontend.cc",
   "components\strings\components_chromium_strings_fr.xtb",
-  "components\strings\components_chromium_strings_fr-CA.xtb"
+  "components\strings\components_chromium_strings_fr-CA.xtb",
+  "tools\grit\pak_util.py"
 )
 $ErrorActionPreference = "Continue"
 git checkout -- $files
@@ -288,11 +289,15 @@ $haloOldPh = @'
         default_provider->short_name());
 '@
 $haloNewPh = @'
-    // HALO: invite neutre, comme l'accueil Halo
+    // HALO: invite neutre, comme l'accueil Halo (en francais si Halo est en francais, sinon en anglais)
     (void)default_provider;
-    out_placeholder_text = u"Rechercher sur le Web ou saisir une adresse";
+    out_placeholder_text =
+        base::StartsWith(base::i18n::GetConfiguredLocale(), "fr")
+            ? u"Rechercher sur le Web ou saisir une adresse"
+            : u"Search the web or type a URL";
 '@
 Replace-Once "chrome\browser\ui\views\omnibox\omnibox_placeholder_util.cc" ($haloOldPh -replace "`r`n", "`n") $haloNewPh
+Replace-Once "chrome\browser\ui\views\omnibox\omnibox_placeholder_util.cc" '#include "base/strings/strcat.h"' "#include `"base/i18n/rtl.h`"`n#include `"base/strings/strcat.h`"`n#include `"base/strings/string_util.h`""
 
 # --- Patch 12 : recherches sans traceurs Chrome : pas de "sourceid=chrome" ni de statistiques
 #     de saisie (gs_lcrp) envoyées au moteur de recherche
@@ -907,7 +912,10 @@ static void HaloFinishImport(
   if (!data.bookmarks.empty() && writer->BookmarkModelIsLoaded()) {
     bookmark_count = HaloCountUrls(data.bookmarks);
     writer->AddBookmarks(data.bookmarks,
-                         u"Import\u00e9 de " + base::UTF8ToUTF16(data.name));
+                         (g_browser_process->GetApplicationLocale().starts_with("fr")
+                              ? u"Import\u00e9 de "
+                              : u"Imported from ") +
+                             base::UTF8ToUTF16(data.name));
     profile->GetPrefs()->SetBoolean(bookmarks::prefs::kShowBookmarkBar, true);
   }
   const int history_count = static_cast<int>(data.history.size());
@@ -992,8 +1000,8 @@ Replace-Once "chrome\browser\ui\browser_ui_prefs.cc" "      prefs::kHttpsOnlyMod
 
 # --- Patch 18 : numéro de version de Halo (PATCH = numéro de mise à jour de Halo).
 #     À augmenter à chaque nouvel installateur, sinon l'installeur ne remplace pas une version identique.
-#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63 ; 1.0.6 = .64 ; 1.0.7 = .65 ; 1.0.8 = .66 ; 1.0.9 = .67 ; 1.0.10 = .68
-Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=68"
+#     Halo 1.0.0 = 159.0.8154.58 ; 1.0.1 = .59 ; 1.0.2 = .60 ; 1.0.3 = .61 ; 1.0.4 = .62 ; 1.0.5 = .63 ; 1.0.6 = .64 ; 1.0.7 = .65 ; 1.0.8 = .66 ; 1.0.9 = .67 ; 1.0.10 = .68 ; 1.0.11 = .69
+Replace-Once "chrome\VERSION" "PATCH=58" "PATCH=69"
 
 # --- Patch 19 : menu "pièce de puzzle" sans crash quand il ne contient que les modules Halo (cachés, Patch 2).
 #     Chromium refermait le menu "vide" avant même de l'avoir créé -> plantage. On l'affiche quand même

@@ -4,6 +4,7 @@
 import { bang, calc, THEMES, DEFAULT_SITES, themeOf, customKey } from "./shields.js";
 import { checkUpdate, updatesEnabled, startUpdate, restartHalo, updateView, RELEASES_PAGE } from "./update.js";
 import { syncAntiFp } from "./antifp-reg.js";
+import { T, FR, LANG, LOCALE } from "./i18n.js";
 syncAntiFp();
 
 const $ = id => document.getElementById(id);
@@ -55,16 +56,16 @@ const saveAcc = patch => { acc = { ...acc, ...patch }; chrome.storage.local.set(
 const today = () => new Date().toLocaleDateString("sv");   // AAAA-MM-JJ, heure locale
 async function imageDuJour() {
   const { fondJour } = await chrome.storage.local.get("fondJour");
-  if (fondJour && fondJour.date === today()) return fondJour;
+  if (fondJour && fondJour.date === today() && (fondJour.lang || "fr") === LANG) return fondJour;
   const d = today().split("-").join("/");
-  const r = await fetch(`https://fr.wikipedia.org/api/rest_v1/feed/featured/${d}`, { credentials: "omit", referrerPolicy: "no-referrer" });
+  const r = await fetch(`https://${LANG}.wikipedia.org/api/rest_v1/feed/featured/${d}`, { credentials: "omit", referrerPolicy: "no-referrer" });
   const img = (await r.json()).image;
   if (!img || !img.thumbnail) throw new Error("pas d'image du jour");
   const clean = u => u.replace(/\?.*$/, "");
   // vignette 1920 px (taille standard de Wikimédia), sinon la vignette fournie
   const url = clean(img.thumbnail.source).replace(/\/\d+px-([^/]+)$/, "/1920px-$1");
   const credit = [img.description?.text, img.artist?.text, img.license?.type].filter(Boolean).join(" · ");
-  const res = { date: today(), url, petit: clean(img.thumbnail.source), credit, page: img.file_page || "https://commons.wikimedia.org" };
+  const res = { date: today(), lang: LANG, url, petit: clean(img.thumbnail.source), credit, page: img.file_page || "https://commons.wikimedia.org" };
   await chrome.storage.local.set({ fondJour: res });
   return res;
 }
@@ -89,7 +90,7 @@ async function renderFond() {
     } else {
       const j = await imageDuJour();
       showWall(j.url, j.petit);
-      cr.textContent = "Image du jour : " + j.credit; cr.href = j.page; cr.hidden = false;
+      cr.textContent = T("Image du jour : ", "Picture of the day: ") + j.credit; cr.href = j.page; cr.hidden = false;
     }
   } catch { w.classList.remove("on"); document.body.classList.remove("fond"); }
 }
@@ -120,11 +121,11 @@ $("sombre").oninput = e => $("wall").style.setProperty("--sombre", e.target.valu
 $("sombre").onchange = e => saveAcc({ sombre: +e.target.value });
 
 // Météo (Open-Meteo : gratuit, sans compte ni traqueur ; seule la ville choisie est envoyée)
-const METEO = [[0, "☀️", "Ciel dégagé"], [1, "🌤️", "Plutôt dégagé"], [2, "⛅", "Partiellement nuageux"], [3, "☁️", "Couvert"],
-  [45, "🌫️", "Brouillard"], [48, "🌫️", "Brouillard givrant"], [51, "🌦️", "Bruine"], [56, "🌧️", "Bruine verglaçante"],
-  [61, "🌧️", "Pluie faible"], [63, "🌧️", "Pluie"], [65, "🌧️", "Forte pluie"], [66, "🌧️", "Pluie verglaçante"],
-  [71, "🌨️", "Neige faible"], [73, "🌨️", "Neige"], [75, "❄️", "Forte neige"], [77, "🌨️", "Grains de neige"],
-  [80, "🌦️", "Averses"], [85, "🌨️", "Averses de neige"], [95, "⛈️", "Orage"], [96, "⛈️", "Orage et grêle"]];
+const METEO = [[0, "☀️", T("Ciel dégagé", "Clear sky")], [1, "🌤️", T("Plutôt dégagé", "Mainly clear")], [2, "⛅", T("Partiellement nuageux", "Partly cloudy")], [3, "☁️", T("Couvert", "Overcast")],
+  [45, "🌫️", T("Brouillard", "Fog")], [48, "🌫️", T("Brouillard givrant", "Freezing fog")], [51, "🌦️", T("Bruine", "Drizzle")], [56, "🌧️", T("Bruine verglaçante", "Freezing drizzle")],
+  [61, "🌧️", T("Pluie faible", "Light rain")], [63, "🌧️", T("Pluie", "Rain")], [65, "🌧️", T("Forte pluie", "Heavy rain")], [66, "🌧️", T("Pluie verglaçante", "Freezing rain")],
+  [71, "🌨️", T("Neige faible", "Light snow")], [73, "🌨️", T("Neige", "Snow")], [75, "❄️", T("Forte neige", "Heavy snow")], [77, "🌨️", T("Grains de neige", "Snow grains")],
+  [80, "🌦️", T("Averses", "Showers")], [85, "🌨️", T("Averses de neige", "Snow showers")], [95, "⛈️", T("Orage", "Thunderstorm")], [96, "⛈️", T("Orage et grêle", "Thunderstorm with hail")]];
 const meteoDe = code => { let r = METEO[0]; for (const m of METEO) if (code >= m[0]) r = m; return r; };
 async function renderMeteo() {
   const box = $("meteo");
@@ -152,13 +153,13 @@ async function renderMeteo() {
 $("ville").onchange = async e => {
   const nom = e.target.value.trim(); if (!nom) return;
   try {
-    const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=${encodeURIComponent(nom)}`,
+    const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=${LANG}&name=${encodeURIComponent(nom)}`,
       { credentials: "omit", referrerPolicy: "no-referrer" })).json();
     const g = j.results && j.results[0];
-    if (!g) { e.target.value = ""; e.target.placeholder = "Ville introuvable, réessaie"; return; }
+    if (!g) { e.target.value = ""; e.target.placeholder = T("Ville introuvable, réessaie", "City not found, try again"); return; }
     e.target.value = g.name;
     saveAcc({ ville: { nom: g.name, lat: g.latitude, lon: g.longitude } });
-  } catch { e.target.placeholder = "Pas de connexion, réessaie"; e.target.value = ""; }
+  } catch { e.target.placeholder = T("Pas de connexion, réessaie", "No connection, try again"); e.target.value = ""; }
 };
 
 // Notes rapides (gardées dans Halo, sur ce PC)
@@ -183,11 +184,13 @@ chrome.storage.local.get("accueil").then(({ accueil }) => {
 setInterval(renderMeteo, 10 * 60 * 1000);
 
 // ---------- Horloge et salutation ----------
+const HEURE = new Intl.DateTimeFormat(LOCALE, { hour: FR ? "2-digit" : "numeric", minute: "2-digit" });
 function tick() {
   const n = new Date(), h = n.getHours();
-  $("clock").textContent = n.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  $("date").textContent = n.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  $("hello").textContent = h < 5 ? "Bonne nuit" : h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir";
+  // en anglais : 7:07 PM, avec « PM » en petit
+  $("clock").replaceChildren(...HEURE.formatToParts(n).map(p => p.type === "dayPeriod" ? Object.assign(document.createElement("small"), { textContent: p.value }) : p.value));
+  $("date").textContent = n.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
+  $("hello").textContent = h < 5 ? T("Bonne nuit", "Good evening") : h < 12 ? T("Bonjour", "Good morning") : h < 18 ? T("Bon après-midi", "Good afternoon") : T("Bonsoir", "Good evening");
 }
 tick(); setInterval(tick, 1000);
 
@@ -258,7 +261,7 @@ $("f").onsubmit = e => {
   const v = $("q").value.trim(); if (!v) return;
   if (inline && $("q").value === inline.full) { location.href = inline.url; return; }
   const r = calc(v);
-  if (r != null) { navigator.clipboard.writeText(r).catch(() => {}); $("calc").textContent = "= " + r + "  (copié)"; return; }
+  if (r != null) { navigator.clipboard.writeText(r).catch(() => {}); $("calc").textContent = "= " + r + T("  (copié)", "  (copied)"); return; }
   const b = bang(v);
   if (b) { location.href = b.url; return; }
   let u;
@@ -272,19 +275,20 @@ $("f").onsubmit = e => {
 
 // ---------- Statistiques du bouclier (façon Brave) ----------
 const BOUCLIERS_ID = "imieocpgjlpfkejjgiopifjhndgfnhbd";
-const nf = (n, d = 0) => n.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const withUnit = (v, u, n) => `${v}<small>${n !== undefined && n < 2 ? u.replace(/s$/, "") : u}</small>`;
+const nf = (n, d = 0) => n.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+// singulier : « 1 seconde », « 0 seconde » en français ; « 1 second » mais « 0 seconds » en anglais
+const withUnit = (v, u, n) => `${v}<small>${n !== undefined && (FR ? n < 2 : n === 1) ? u.replace(/s$/, "") : u}</small>`;
 function fmtBytes(b) {
-  const u = ["octets", "Ko", "Mo", "Go", "To"];
+  const u = T(["octets", "Ko", "Mo", "Go", "To"], ["bytes", "KB", "MB", "GB", "TB"]);
   let i = 0; while (b >= 1000 && i < u.length - 1) { b /= 1000; i++; }
   return withUnit(nf(b, i < 2 ? 0 : 2), u[i]);
 }
 function fmtTime(ms) {
   const s = ms / 1000;
-  if (s < 60) return withUnit(nf(Math.round(s)), "secondes", Math.round(s));
+  if (s < 60) return withUnit(nf(Math.round(s)), T("secondes", "seconds"), Math.round(s));
   if (s < 3600) return withUnit(nf(Math.round(s / 60)), "minutes", Math.round(s / 60));
-  if (s < 86400) return withUnit(nf(s / 3600, 1), "heures", s / 3600);
-  return withUnit(nf(s / 86400, 1), "jours", s / 86400);
+  if (s < 86400) return withUnit(nf(s / 3600, 1), T("heures", "hours"), s / 3600);
+  return withUnit(nf(s / 86400, 1), T("jours", "days"), s / 86400);
 }
 async function stats() {
   if (!acc.widgets.stats) { $("stats").hidden = true; return; }
@@ -302,9 +306,9 @@ async function stats() {
     const vals = jours.map(d => days[d.toLocaleDateString("sv")] || 0), max = Math.max(1, ...vals);
     $("semaine").querySelector(".bars").replaceChildren(...jours.map((d, i) => {
       const b = document.createElement("div"); b.className = "bar" + (i === 6 ? " auj" : "");
-      b.title = `${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} : ${nf(vals[i])} bloqués`;
+      b.title = `${d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}${T(" : ", ": ")}${nf(vals[i])} ${T("bloqués", "blocked")}`;
       const bar = document.createElement("i"); bar.style.height = `calc((100% - 18px) * ${(vals[i] / max).toFixed(3)})`;
-      const l = document.createElement("em"); l.textContent = d.toLocaleDateString("fr-FR", { weekday: "narrow" });
+      const l = document.createElement("em"); l.textContent = d.toLocaleDateString(LOCALE, { weekday: "narrow" });
       b.append(bar, l); return b;
     }));
   }
@@ -322,11 +326,11 @@ async function updateBanner() {
   if (view.kind === "dispo" && updLater && updLater.v === view.v && Date.now() < updLater.until) return;
   if (view.kind === "dispo") {
     const b = document.createElement("b"); b.textContent = "Halo " + view.v;
-    $("updText").replaceChildren(b, " est disponible");
+    $("updText").replaceChildren(b, T(" est disponible", " is available"));
   } else $("updText").textContent = view.text;
   const go = $("updGo");
   go.hidden = !view.action;
-  go.textContent = view.kind === "dispo" ? "Mettre à jour" : view.label || "";
+  go.textContent = view.kind === "dispo" ? T("Mettre à jour", "Update") : view.label || "";
   go.href = view.action === "lien" ? (u && u.url) || RELEASES_PAGE : "#";
   go.onclick = e => {
     if (view.action === "lien") return;

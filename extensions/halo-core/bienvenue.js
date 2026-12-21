@@ -1,6 +1,7 @@
 // Écran de bienvenue de Halo : thème, import depuis un autre navigateur, navigateur par défaut.
 // Ouvert au premier lancement (background.js) ; « bienvenue.html#importer » ouvre directement l'import.
 import { THEMES, themeOf, customKey } from "./shields.js";
+import { T } from "./i18n.js";
 
 const $ = id => document.getElementById(id);
 const importSeul = location.hash === "#importer";
@@ -41,7 +42,7 @@ $("fin").onclick = fermer;
 $("defaut").onclick = () => chrome.tabs.create({ url: "chrome://settings/defaultBrowser" });
 if (importSeul) {
   $("dots").hidden = true;
-  document.querySelectorAll("#s2 [data-next]").forEach(b => { b.textContent = "Fermer"; });
+  document.querySelectorAll("#s2 [data-next]").forEach(b => { b.textContent = T("Fermer", "Close"); });
   $("s2next").hidden = true;
 }
 
@@ -76,9 +77,9 @@ async function chargerNavs() {
   const box = $("navs");
   let liste;
   try { liste = await commande("importListe", "", "importListe", 30000); }
-  catch { box.innerHTML = `<p class="wait">Cette version de Halo ne sait pas encore importer.</p>`; return; }
+  catch { box.innerHTML = `<p class="wait">${T("Cette version de Halo ne sait pas encore importer.", "This version of Halo can't import yet.")}</p>`; return; }
   const navs = liste.navs || [];
-  if (!navs.length) { box.innerHTML = `<p class="wait">Aucun autre navigateur trouvé sur ce PC.</p>`; return; }
+  if (!navs.length) { box.innerHTML = `<p class="wait">${T("Aucun autre navigateur trouvé sur ce PC.", "No other browser found on this PC.")}</p>`; return; }
   box.replaceChildren(...navs.map(n => {
     const row = document.createElement("div"); row.className = "nav";
     const ic = document.createElement("span"); ic.className = "ic";
@@ -86,31 +87,31 @@ async function chargerNavs() {
     const tx = document.createElement("span"); tx.className = "tx";
     const b = document.createElement("b"); b.textContent = n.nav + (n.profil && navs.filter(x => x.nav === n.nav).length > 1 ? " · " + n.profil : "");
     const d = document.createElement("span");
-    d.textContent = [n.favoris ? `${n.favoris} favori${n.favoris > 1 ? "s" : ""}` : "pas de favoris", n.historique ? "historique" : ""].filter(Boolean).join(" + ");
+    d.textContent = [n.favoris ? `${n.favoris} ${T("favori", "bookmark")}${n.favoris > 1 ? "s" : ""}` : T("pas de favoris", "no bookmarks"), n.historique ? T("historique", "history") : ""].filter(Boolean).join(" + ");
     tx.append(b, d);
-    const go = document.createElement("button"); go.textContent = "Importer";
+    const go = document.createElement("button"); go.textContent = T("Importer", "Import");
     let histSeul = false;   // 2e essai : seulement l'historique (les favoris sont déjà là)
     go.onclick = async () => {
-      go.disabled = true; go.textContent = "Import…";
+      go.disabled = true; go.textContent = T("Import…", "Importing…");
       try {
         const r = await commande("import", n.id + (histSeul ? "|h" : ""), "importRes");
         if (!r.ok) throw new Error("import");
-        row.classList.add("ok"); go.textContent = "Importé ✓";
+        row.classList.add("ok"); go.textContent = T("Importé ✓", "Imported ✓");
         const parts = [];
-        if (r.favoris) parts.push(`${r.favoris} favori${r.favoris > 1 ? "s" : ""} (barre de favoris, dossier « Importé de ${r.nav} »)`);
-        if (r.historique) parts.push(`${r.historique} pages d'historique`);
-        d.textContent = parts.length ? parts.join(" et ") + " importés" : "Rien à importer";
+        if (r.favoris) parts.push(T(`${r.favoris} favori${r.favoris > 1 ? "s" : ""} (barre de favoris, dossier « Importé de ${r.nav} »)`, `${r.favoris} bookmark${r.favoris > 1 ? "s" : ""} (bookmarks bar, “Imported from ${r.nav}” folder)`));
+        if (r.historique) parts.push(T(`${r.historique} pages d'historique`, `${r.historique} history pages`));
+        d.textContent = parts.length ? parts.join(T(" et ", " and ")) + T(" importés", " imported") : T("Rien à importer", "Nothing to import");
         if (r.historiqueVerrouille) {
           $("importNote").innerHTML = "";
           const bb = document.createElement("b"); bb.textContent = r.nav;
-          $("importNote").append("L'historique n'a pas pu être lu car ", bb, " est ouvert. Ferme-le complètement, puis clique sur « Historique » (les favoris ne seront pas doublés).");
-          go.disabled = false; go.textContent = "Historique"; histSeul = true;
+          $("importNote").append(T("L'historique n'a pas pu être lu car ", "The history couldn't be read because "), bb, T(" est ouvert. Ferme-le complètement, puis clique sur « Historique » (les favoris ne seront pas doublés).", " is open. Close it completely, then click “History” (bookmarks won't be duplicated)."));
+          go.disabled = false; go.textContent = T("Historique", "History"); histSeul = true;
         } else $("importNote").textContent = "";
         if (!importSeul) $("s2next").hidden = false;
         document.querySelector("#s2 .skip").hidden = !importSeul;
       } catch {
-        go.disabled = false; go.textContent = "Réessayer";
-        d.textContent = "L'import a échoué. Ferme ce navigateur et réessaie.";
+        go.disabled = false; go.textContent = T("Réessayer", "Try again");
+        d.textContent = T("L'import a échoué. Ferme ce navigateur et réessaie.", "The import failed. Close that browser and try again.");
       }
     };
     row.append(ic, tx, go);

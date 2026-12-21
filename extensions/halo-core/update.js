@@ -3,6 +3,7 @@
 // (page publique, sans cookie ni identifiant : rien d'autre n'est envoyé).
 // Désactivable dans Réglages Halo > Mises à jour.
 import { HALO_VERSION } from "./version.js";
+import { T } from "./i18n.js";
 
 export { HALO_VERSION };
 export const RELEASES_PAGE = "https://github.com/HaloBrowser/Halo-Browser/releases";
@@ -62,6 +63,21 @@ export async function startUpdate(v) {
   await chrome.storage.local.set({ majPending: { v, at: Date.now() } });
   await chrome.storage.local.set({ haloCmd: { c: "maj", at: Date.now() } });
 }
+// Mise à jour automatique (remplace la tâche Windows des versions 1.0.3 à 1.0.10) : quand Halo est
+// ouvert et voit une nouvelle version, il l'installe en arrière-plan ; l'accueil et les Réglages
+// proposent ensuite « Redémarrer Halo ». Une seule tentative par version et par jour.
+export async function autoUpdate() {
+  if (!(await updatesEnabled())) return;
+  const u = await checkUpdate();
+  if (!u || !isNewer(u.latest)) return;
+  const { majPending: p, majStatus: s } = await chrome.storage.local.get(["majPending", "majStatus"]);
+  if (s && s.code === -1 && Date.now() - s.at < 7 * DAY) return;   // Halo pas installé avec Halo-setup.exe
+  if (p && p.v === u.latest) {
+    if (s && s.at >= p.at && (s.code === 0 || s.code === 10)) return;   // déjà installée : reste à redémarrer
+    if (Date.now() - p.at < DAY) return;                                // en cours, ou déjà essayé aujourd'hui
+  }
+  await startUpdate(u.latest);
+}
 export function restartHalo() {
   return chrome.storage.local.set({ haloCmd: { c: "relancer", at: Date.now() } });
 }
@@ -70,16 +86,16 @@ export async function updateView(u) {
   const { majPending: p, majStatus: s } = await chrome.storage.local.get(["majPending", "majStatus"]);
   const v = u && isNewer(u.latest) ? u.latest : p && isNewer(p.v) ? p.v : null;
   if (!v) return null;
-  const ready = { v, text: `Halo ${v} est installée : redémarre Halo pour l'utiliser (tes onglets seront rouverts).`, action: "relancer", label: "Redémarrer Halo", kind: "pret" };
+  const ready = { v, text: T(`Halo ${v} est installée : redémarre Halo pour l'utiliser (tes onglets seront rouverts).`, `Halo ${v} is installed: restart Halo to use it (your tabs will reopen).`), action: "relancer", label: T("Redémarrer Halo", "Restart Halo"), kind: "pret" };
   if (p && p.v === v) {
     if (!s || s.at < p.at) {
       if (Date.now() - p.at < 30 * 60 * 1000)
-        return { v, text: `Halo ${v} se télécharge et s'installe… (1 à 3 minutes, tu peux continuer à naviguer)`, action: null, kind: "encours" };
+        return { v, text: T(`Halo ${v} se télécharge et s'installe… (1 à 3 minutes, tu peux continuer à naviguer)`, `Halo ${v} is downloading and installing… (1 to 3 minutes, you can keep browsing)`), action: null, kind: "encours" };
     } else if (s.code === 0 || s.code === 10) return ready;
-    else if (s.code === 11) return { v, text: "Une mise à jour est déjà en cours. Réessaie dans quelques minutes.", action: "maj", label: "Réessayer", kind: "erreur" };
-    else if (s.code === -1) return { v, text: `Halo ${v} est disponible. La mise à jour dans Halo marche seulement si Halo a été installé avec Halo-setup.exe.`, action: "lien", label: `Télécharger Halo ${v}`, kind: "lien" };
-    else return { v, text: `La mise à jour vers Halo ${v} a échoué (code ${s.code}). Vérifie ta connexion et réessaie.`, action: "maj", label: "Réessayer", kind: "erreur" };
+    else if (s.code === 11) return { v, text: T("Une mise à jour est déjà en cours. Réessaie dans quelques minutes.", "An update is already running. Try again in a few minutes."), action: "maj", label: T("Réessayer", "Try again"), kind: "erreur" };
+    else if (s.code === -1) return { v, text: T(`Halo ${v} est disponible. La mise à jour dans Halo marche seulement si Halo a été installé avec Halo-setup.exe.`, `Halo ${v} is available. Updating from inside Halo only works if Halo was installed with Halo-setup.exe.`), action: "lien", label: T(`Télécharger Halo ${v}`, `Download Halo ${v}`), kind: "lien" };
+    else return { v, text: T(`La mise à jour vers Halo ${v} a échoué (code ${s.code}). Vérifie ta connexion et réessaie.`, `The update to Halo ${v} failed (code ${s.code}). Check your connection and try again.`), action: "maj", label: T("Réessayer", "Try again"), kind: "erreur" };
   }
-  return { v, text: `Halo ${v} est disponible (tu as la ${HALO_VERSION}).`, action: "maj", label: `Mettre à jour vers Halo ${v}`, kind: "dispo" };
+  return { v, text: T(`Halo ${v} est disponible (tu as la ${HALO_VERSION}).`, `Halo ${v} is available (you have ${HALO_VERSION}).`), action: "maj", label: T(`Mettre à jour vers Halo ${v}`, `Update to Halo ${v}`), kind: "dispo" };
 }
 export const UPDATE_KEYS = ["upd", "majPending", "majStatus"];

@@ -122,7 +122,8 @@ export default async function ({ open, result, run, sleep }) {
     const fs = await import("node:fs");
     const log = process.env.HALO_FAUX_MAJ;
     const panel = await open("chrome-extension://miefahhbeccjbcphkajpnohlhmecagdm/panel.html"); await sleep(1500);
-    // une version fictive 9.9.9, puis clic sur le bouton comme l'utilisateur
+    // une version fictive 9.9.9, puis clic sur le bouton comme l'utilisateur (sans la mise à jour automatique)
+    await panel.ev(`chrome.alarms.clearAll()`);
     await panel.ev(`chrome.storage.local.set({ upd: { latest: "9.9.9", url: "", checked: Date.now() } })`); await sleep(800);
     const avant = await panel.ev(`document.getElementById("updGet").textContent`);
     await panel.ev(`document.getElementById("updGet").click()`); await sleep(500);

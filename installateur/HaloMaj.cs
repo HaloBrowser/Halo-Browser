@@ -1,20 +1,20 @@
-﻿// Halo V4 - mise à jour automatique (compilé avec HaloSetup.cs dans Halo-setup.exe)
+// Halo V4 - mise à jour (HaloMaj.exe, petit programme à part, installé par Halo-setup.exe dans
+// %LOCALAPPDATA%\Halo\HaloMaj.exe). Compilé deux fois par scripts\06-interface-setup.ps1 :
+//   - seul, avec /define:HALOMAJ  -> HaloMaj.exe (rangé dans Halo-setup.exe comme ressource) ;
+//   - dans Halo-setup.exe, qui l'installe (InstallUpdater) et écrit le journal.
 //
-// L'installateur se copie (sans Halo embarqué, ~100 Ko) dans %LOCALAPPDATA%\Halo\HaloMaj.exe et crée
-// une tâche Windows « Halo - mise a jour » (toutes les 4 h, pour l'utilisateur seul, sans droits admin).
-//
+// Pas de tâche Windows : c'est Halo, quand il est ouvert, qui lance « HaloMaj.exe --maj » (une fois par
+// jour au plus, ou avec le bouton « Mettre à jour » ; module halo-core, update.js).
 //   HaloMaj.exe --maj               regarde la dernière Release GitHub ; si elle est plus récente que le
 //                                   Halo installé : télécharge Halo-setup.exe, vérifie son empreinte SHA-256
-//                                   (donnée par GitHub), puis l'installe sans fenêtre.
+//                                   (donnée par GitHub), puis l'installe sans fenêtre (--silencieux).
 //   HaloMaj.exe --maj --simulation  pareil, mais s'arrête avant d'installer
 //     (tests : --telechargement=<dossier> --journal=<fichier>, pour ne rien écrire sur C:)
-//   Codes de sortie (lus par le bouton « Mettre à jour » de Halo) : 0 à jour, 10 installée (redémarrer
-//   Halo), 11 une vérification tourne déjà, 1 erreur (hors ligne, GitHub…), autre : échec de l'installation.
-//   HaloMaj.exe --desactiver        supprime la tâche (plus de mise à jour automatique)
-//   Halo-setup.exe --silencieux     installe Halo sans fenêtre (utilisé par --maj)
+//   Codes de sortie (lus par Halo) : 0 à jour, 10 installée (redémarrer Halo), 11 une vérification
+//   tourne déjà, 1 erreur (hors ligne, GitHub…), autre : échec de l'installation.
 //
 // Si Halo est ouvert pendant la mise à jour, Chromium la prépare à côté (new_chrome.exe) et l'applique
-// quand Halo est fermé ; le menu de Halo propose alors « Relancer pour mettre à jour ».
+// quand Halo est fermé ; Halo propose alors « Redémarrer Halo ».
 // Journal : %LOCALAPPDATA%\Halo\HaloMaj.log
 
 using System;
@@ -31,12 +31,24 @@ using System.Web.Script.Serialization;
 
 namespace HaloSetup
 {
+#if HALOMAJ
+    public static class Program
+    {
+        public static int Main(string[] args)
+        {
+            if (Array.IndexOf(args, "--maj") >= 0) return Maj.Run(args);
+            return 2;   // rien à faire sans --maj
+        }
+    }
+#endif
+
     public static class Maj
     {
         const string Api = "https://api.github.com/repos/HaloBrowser/Halo-Browser/releases/latest";
         const string DownloadPrefix = "https://github.com/HaloBrowser/Halo-Browser/releases/download/";
         const string Asset = "Halo-setup.exe";
-        public const string TaskName = "Halo - mise a jour";
+        // ancienne tâche Windows (Halo 1.0.3 à 1.0.10), retirée à l'installation
+        const string OldTaskName = "Halo - mise a jour";
 
         public static readonly string HaloDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Halo");
@@ -96,80 +108,41 @@ namespace HaloSetup
             return (m.Success ? Parse(m.Groups[1].Value) : null) ?? new Version(0, 0, 0);
         }
 
-        // ---------------------------------------------------------------- tâche Windows
+        // Codes de fin de l'installateur Chromium qui veulent dire « c'est installé »
+        // (30 = Halo était ouvert : la nouvelle version s'appliquera à sa fermeture)
+        public static bool InstallOk(int code) { return code == 0 || code == 1 || code == 2 || code == 3 || code == 30; }
+
+#if !HALOMAJ
+        // ---------------------------------------------------------------- installation de HaloMaj.exe
         // Appelé par l'installateur (fenêtre ou silencieux) une fois Halo installé.
-        public static void InstallUpdater(string self, long uiLength)
+        public static void InstallUpdater()
         {
             try
             {
                 Directory.CreateDirectory(HaloDir);
-                // 1. copie du programme (partie « interface » seulement, sans Halo embarqué)
-                if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(UpdaterExe), StringComparison.OrdinalIgnoreCase))
+                // 1. HaloMaj.exe (rangé dans Halo-setup.exe), seulement s'il a changé
+                byte[] exe;
+                using (var s = typeof(Maj).Assembly.GetManifestResourceStream("HaloMaj.exe"))
+                using (var m = new MemoryStream()) { s.CopyTo(m); exe = m.ToArray(); }
+                bool same = File.Exists(UpdaterExe) && new FileInfo(UpdaterExe).Length == exe.Length
+                            && Convert.ToBase64String(File.ReadAllBytes(UpdaterExe)) == Convert.ToBase64String(exe);
+                if (!same)
                 {
-                    string tmp = UpdaterExe + ".new";
-                    using (var i = new FileStream(self, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                    using (var o = new FileStream(tmp, FileMode.Create, FileAccess.Write))
-                    {
-                        var buf = new byte[1 << 16];
-                        long left = uiLength;
-                        while (left > 0)
-                        {
-                            int n = i.Read(buf, 0, (int)Math.Min(buf.Length, left));
-                            if (n <= 0) throw new IOException("lecture incomplète");
-                            o.Write(buf, 0, n);
-                            left -= n;
-                        }
-                    }
-                    // HaloMaj.exe peut être en cours d'exécution (c'est lui qui a lancé la mise à jour) :
-                    // Windows permet de renommer un programme ouvert, pas de l'écraser.
                     string old = UpdaterExe + ".old";
                     try { if (File.Exists(old)) File.Delete(old); } catch { }
-                    if (File.Exists(UpdaterExe)) File.Move(UpdaterExe, old);
-                    File.Move(tmp, UpdaterExe);
-                    try { File.Delete(old); } catch { }
+                    // HaloMaj.exe peut être ouvert (c'est lui qui a lancé cette mise à jour) : Windows permet
+                    // de renommer un programme ouvert, pas de l'écraser ; l'ancien est effacé la fois suivante.
+                    try { File.WriteAllBytes(UpdaterExe, exe); }
+                    catch (IOException) { File.Move(UpdaterExe, old); File.WriteAllBytes(UpdaterExe, exe); }
+                    catch (UnauthorizedAccessException) { File.Move(UpdaterExe, old); File.WriteAllBytes(UpdaterExe, exe); }
                 }
-                // 2. tâche planifiée : toutes les 4 h, rattrapée au démarrage si le PC était éteint
-                string xml = TaskXml(UpdaterExe);
-                string xmlFile = Path.Combine(Path.GetTempPath(), "halo-maj-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".xml");
-                File.WriteAllText(xmlFile, xml, Encoding.Unicode);
-                int code = Run("schtasks.exe", "/Create /F /TN \"" + TaskName + "\" /XML \"" + xmlFile + "\"");
-                try { File.Delete(xmlFile); } catch { }
-                Log(code == 0 ? "Mise à jour automatique activée (tâche « " + TaskName + " »)" : "Création de la tâche impossible (code " + code + ")");
+                // 2. l'ancienne tâche Windows « toutes les 4 h » n'existe plus : Halo s'en charge quand il est ouvert
+                int code = Run("schtasks.exe", "/Delete /F /TN \"" + OldTaskName + "\"");
+                Log("Mise à jour par Halo installée (HaloMaj.exe" + (code == 0 ? ", ancienne tâche Windows retirée" : "") + ")");
             }
-            catch (Exception e) { Log("Installation de la mise à jour automatique impossible : " + e.Message); }
+            catch (Exception e) { Log("Installation de HaloMaj.exe impossible : " + e.Message); }
         }
-
-        static string Esc(string s) { return System.Security.SecurityElement.Escape(s); }
-
-        public static string TaskXml(string exe)
-        {
-            return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
-"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
-"  <RegistrationInfo><Description>Installe automatiquement les nouvelles versions de Halo publiées sur GitHub (HaloBrowser/Halo-Browser).</Description></RegistrationInfo>\r\n" +
-"  <Triggers>\r\n" +
-"    <CalendarTrigger>\r\n" +
-"      <Repetition><Interval>PT4H</Interval><Duration>P1D</Duration><StopAtDurationEnd>false</StopAtDurationEnd></Repetition>\r\n" +
-"      <StartBoundary>2026-01-01T09:00:00</StartBoundary>\r\n" +
-"      <Enabled>true</Enabled>\r\n" +
-"      <ScheduleByDay><DaysInterval>1</DaysInterval></ScheduleByDay>\r\n" +
-"    </CalendarTrigger>\r\n" +
-"  </Triggers>\r\n" +
-"  <Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>\r\n" +
-"  <Settings>\r\n" +
-"    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
-"    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
-"    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
-"    <StartWhenAvailable>true</StartWhenAvailable>\r\n" +
-"    <RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>\r\n" +
-"    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>\r\n" +
-"    <Enabled>true</Enabled>\r\n" +
-"    <Hidden>false</Hidden>\r\n" +
-"    <ExecutionTimeLimit>PT2H</ExecutionTimeLimit>\r\n" +
-"    <Priority>7</Priority>\r\n" +
-"  </Settings>\r\n" +
-"  <Actions Context=\"Author\"><Exec><Command>" + Esc(exe) + "</Command><Arguments>--maj</Arguments></Exec></Actions>\r\n" +
-"</Task>\r\n";
-        }
+#endif
 
         static int Run(string exe, string arguments)
         {
@@ -180,12 +153,6 @@ namespace HaloSetup
         // ---------------------------------------------------------------- --maj
         public static int Run(string[] args)
         {
-            if (Has(args, "--desactiver"))
-            {
-                int c = Run("schtasks.exe", "/Delete /F /TN \"" + TaskName + "\"");
-                Log("Mise à jour automatique désactivée (code " + c + ")");
-                return c;
-            }
             bool sim = Has(args, "--simulation");
             if (Opt(args, "--journal") != null) LogFile = Path.GetFullPath(Opt(args, "--journal"));
             if (Opt(args, "--telechargement") != null) DownloadDir = Path.GetFullPath(Opt(args, "--telechargement"));
@@ -200,17 +167,8 @@ namespace HaloSetup
 
         static int Check(bool sim)
         {
-            string self = Process.GetCurrentProcess().MainModule.FileName;
             try { File.Delete(UpdaterExe + ".old"); } catch { }
-
-            // Halo désinstallé : on retire la tâche et on s'efface
-            if (!File.Exists(ChromeExe) && !sim)
-            {
-                Run("schtasks.exe", "/Delete /F /TN \"" + TaskName + "\"");
-                if (string.Equals(self, UpdaterExe, StringComparison.OrdinalIgnoreCase))
-                    Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & del /f /q \"" + UpdaterExe + "\" \"" + LogFile + "\"") { UseShellExecute = false, CreateNoWindow = true });
-                return 0;
-            }
+            if (!File.Exists(ChromeExe) && !sim) { Log("Halo n'est pas installé : rien à mettre à jour"); return 1; }
 
             Version installed = InstalledHalo();
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -285,9 +243,9 @@ namespace HaloSetup
             // 3. installation sans fenêtre (le nouvel installateur met aussi à jour HaloMaj.exe)
             int code = Run(setup, "--silencieux");
             try { File.Delete(setup); } catch { }
-            Log(Setup.InstallOk(code) ? "Halo " + latest + " installée (code " + code + (code == 30 ? " : appliquée à la fermeture de Halo" : "") + ")"
+            Log(InstallOk(code) ? "Halo " + latest + " installée (code " + code + (code == 30 ? " : appliquée à la fermeture de Halo" : "") + ")"
                                        : "Échec de l'installation de Halo " + latest + " (code " + code + ")");
-            return Setup.InstallOk(code) ? 10 : code;   // 10 : installée, redémarrer Halo pour l'avoir
+            return InstallOk(code) ? 10 : code;   // 10 : installée, redémarrer Halo pour l'avoir
         }
     }
 }

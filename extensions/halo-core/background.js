@@ -2,6 +2,8 @@
 // d'adresse, calculatrice "=" et capture d'écran Ctrl+Maj+S.
 import { TRACK, BANGS, calc } from "./shields.js";
 import { syncAntiFp } from "./antifp-reg.js";
+import { T } from "./i18n.js";
+import { autoUpdate } from "./update.js";
 
 const ALL = ["main_frame", "sub_frame", "stylesheet", "script", "image", "font", "object",
   "xmlhttprequest", "ping", "media", "websocket", "webtransport", "webbundle", "other"];
@@ -87,6 +89,13 @@ const syncBarTheme = async () => {
 chrome.runtime.onInstalled.addListener(syncBarTheme);
 chrome.runtime.onStartup.addListener(syncBarTheme);
 
+// Mise à jour automatique : 2 min après le démarrage, puis toutes les 6 h tant que Halo est ouvert
+// (GitHub n'est interrogé qu'une fois par jour ; voir autoUpdate dans update.js).
+const planMaj = () => chrome.alarms.create("halo-maj", { delayInMinutes: 2, periodInMinutes: 360 });
+chrome.runtime.onInstalled.addListener(planMaj);
+chrome.runtime.onStartup.addListener(planMaj);
+chrome.alarms.onAlarm.addListener(a => { if (a.name === "halo-maj") autoUpdate().catch(() => {}); });
+
 // Écran de bienvenue (thème, import depuis Chrome / Edge / Opera…, navigateur par défaut) :
 // une seule fois, au premier lancement d'un nouveau profil (pas après une mise à jour).
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
@@ -102,13 +111,16 @@ chrome.storage.onChanged.addListener((c, area) => { if (area === "local" && (c.c
 
 // Bouton engrenage (en haut à droite) : ouvre le panneau Réglages sur le côté, comme dans Halo 1.3.3
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+// bulle du bouton (le manifeste est en français)
+chrome.action.setTitle({ title: T("Réglages Halo", "Halo Settings") }).catch(() => {});
 
 // ---------- Calculatrice : taper "=" puis Espace dans la barre d'adresse, puis "12*7+3" ----------
-chrome.omnibox.setDefaultSuggestion({ description: "Calculatrice Halo : tape un calcul (ex. 12*7+3)" });
+const CALC_AIDE = T("Calculatrice Halo : tape un calcul (ex. 12*7+3)", "Halo calculator: type a sum (e.g. 12*7+3)");
+chrome.omnibox.setDefaultSuggestion({ description: CALC_AIDE });
 chrome.omnibox.onInputChanged.addListener((text, suggest) => {
   const r = calc(text);
   chrome.omnibox.setDefaultSuggestion({
-    description: r == null ? "Calculatrice Halo : tape un calcul (ex. 12*7+3)" : `${text.trim()} = ${r}   (Entrée pour copier)`
+    description: r == null ? CALC_AIDE : `${text.trim()} = ${r}   ${T("(Entrée pour copier)", "(Enter to copy)")}`
   });
   suggest([]);
 });
@@ -131,7 +143,7 @@ chrome.commands.onCommand.addListener(async cmd => {
   try {
     const dataUrl = await chrome.tabs.captureVisibleTab(undefined, { format: "png" });
     const d = new Date(), p = n => String(n).padStart(2, "0");
-    const name = `Halo/Capture ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}.png`;
+    const name = `Halo/${T("Capture", "Screenshot")} ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}.png`;
     await chrome.downloads.download({ url: dataUrl, filename: name, saveAs: false });
   } catch (e) { console.warn("Capture impossible sur cette page :", e); }
 });

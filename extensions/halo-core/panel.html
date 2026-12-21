@@ -2,126 +2,128 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Réglages</title>
+<title data-en="Settings">Réglages</title>
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="panel.css">
 </head>
 <body>
 <div id="app">
-  <div class="ph"><b>Réglages</b><span id="ver"></span></div>
+  <div class="ph"><b data-en="Settings">Réglages</b><span id="ver"></span></div>
 
   <section>
-    <h3>Navigateur par défaut</h3>
-    <button class="btn primary" data-open="chrome://settings/defaultBrowser">Définir Halo comme navigateur par défaut</button>
-    <button class="btn" data-open="bienvenue.html#importer">Importer favoris et historique (Chrome, Edge, Opera…)</button>
+    <h3 data-en="Default browser">Navigateur par défaut</h3>
+    <button class="btn primary" data-open="chrome://settings/defaultBrowser" data-en="Make Halo your default browser">Définir Halo comme navigateur par défaut</button>
+    <button class="btn" data-open="bienvenue.html#importer" data-en="Import bookmarks and history (Chrome, Edge, Opera…)">Importer favoris et historique (Chrome, Edge, Opera…)</button>
   </section>
 
   <section>
-    <h3>Mises à jour</h3>
-    <div class="row"><span id="updStatus">Halo est à jour</span><button class="btn sm" id="updNow">Vérifier</button></div>
+    <h3 data-en="Updates">Mises à jour</h3>
+    <div class="row"><span id="updStatus" data-en="Halo is up to date">Halo est à jour</span><button class="btn sm" id="updNow" data-en="Check">Vérifier</button></div>
     <button class="btn primary" id="updGet" hidden></button>
-    <label class="row"><span>Me prévenir quand une nouvelle version sort</span><input type="checkbox" id="updCheck"></label>
-    <p class="note">Une fois par jour, Halo demande à GitHub le numéro de la dernière version.
-      Aucune donnée personnelle n'est envoyée.</p>
+    <label class="row"><span data-en="Update Halo automatically">Mettre à jour Halo automatiquement</span><input type="checkbox" id="updCheck"></label>
+    <p class="note" data-en="When Halo is open, it asks GitHub once a day for the latest version and installs it in the background. Then just restart Halo. No personal data is sent.">Quand Halo est ouvert, il demande une fois par jour à GitHub la dernière version et l'installe
+      en arrière-plan. Il suffit ensuite de redémarrer Halo. Aucune donnée personnelle n'est envoyée.</p>
   </section>
 
   <section>
-    <h3>Thème</h3>
+    <h3 data-en="Theme">Thème</h3>
     <div id="themes"></div>
     <div id="perso" hidden>
-      <label>Couleur 1 <input type="color" id="perso1" value="#7c5cff"></label>
-      <label>Couleur 2 <input type="color" id="perso2" value="#00e5ff"></label>
+      <label><span data-en="Color 1">Couleur 1</span> <input type="color" id="perso1" value="#7c5cff"></label>
+      <label><span data-en="Color 2">Couleur 2</span> <input type="color" id="perso2" value="#00e5ff"></label>
     </div>
-    <p class="note">Couleurs de la barre du haut, de la page d'accueil et de ce panneau. Barre de favoris : <b>Ctrl Maj B</b>.</p>
+    <p class="note" data-en="Colors of the top bar, the home page and this panel. Bookmarks bar: <b>Ctrl Shift B</b>.">Couleurs de la barre du haut, de la page d'accueil et de ce panneau. Barre de favoris : <b>Ctrl Maj B</b>.</p>
   </section>
 
   <section>
-    <h3>Moteur de recherche</h3>
-    <button class="btn" data-open="chrome://settings/search">Choisir le moteur de recherche</button>
+    <h3 data-en="Search engine">Moteur de recherche</h3>
+    <button class="btn" data-open="chrome://settings/search" data-en="Choose your search engine">Choisir le moteur de recherche</button>
   </section>
 
   <section>
-    <h3>Bloqueur de pubs et traqueurs</h3>
-    <p class="note" style="margin-top:0">Clique sur le <b>bouclier</b> en haut à droite pour voir ce qui est bloqué
+    <h3 data-en="Ad and tracker blocker">Bloqueur de pubs et traqueurs</h3>
+    <p class="note" style="margin-top:0" data-en="Click the <b>shield</b> at the top right to see what is blocked and set the level site by site (like Brave). YouTube ads are blocked.">Clique sur le <b>bouclier</b> en haut à droite pour voir ce qui est bloqué
       et régler le niveau site par site (comme Brave). Les pubs YouTube sont bloquées.</p>
-    <button class="btn" id="shieldsettings">Réglages du bloqueur</button>
+    <button class="btn" id="shieldsettings" data-en="Blocker settings">Réglages du bloqueur</button>
   </section>
 
   <section>
-    <h3>Boucliers</h3>
-    <label class="row"><span>Retirer les traqueurs des liens (utm, fbclid…)</span><input type="checkbox" id="cleanUrls"></label>
-    <label class="row"><span>Demander aux sites de ne pas me pister (GPC)</span><input type="checkbox" id="gpc"></label>
-    <div class="row"><span>Passer les sites en HTTPS</span><button class="btn sm" data-open="chrome://settings/security">Régler</button></div>
-    <label class="row"><span>Brouiller mon empreinte numérique</span><input type="checkbox" id="antiFp"></label>
-    <label class="row"><span>Oublier les cookies quand je ferme Halo</span><input type="checkbox" id="forgetCookies"></label>
-    <p class="note">Empreinte : les sites ne peuvent plus te reconnaître grâce à ta carte graphique ou ta carte son.
+    <h3 data-en="Shields">Boucliers</h3>
+    <label class="row"><span data-en="Remove trackers from links (utm, fbclid…)">Retirer les traqueurs des liens (utm, fbclid…)</span><input type="checkbox" id="cleanUrls"></label>
+    <label class="row"><span data-en="Ask sites not to track me (GPC)">Demander aux sites de ne pas me pister (GPC)</span><input type="checkbox" id="gpc"></label>
+    <div class="row"><span data-en="Upgrade sites to HTTPS">Passer les sites en HTTPS</span><button class="btn sm" data-open="chrome://settings/security" data-en="Set">Régler</button></div>
+    <label class="row"><span data-en="Scramble my fingerprint">Brouiller mon empreinte numérique</span><input type="checkbox" id="antiFp"></label>
+    <label class="row"><span data-en="Forget cookies when I close Halo">Oublier les cookies quand je ferme Halo</span><input type="checkbox" id="forgetCookies"></label>
+    <p class="note" data-en="Fingerprint: sites can no longer recognize you from your graphics or sound card. Cookies: you will be signed out of sites each time you close Halo.">Empreinte : les sites ne peuvent plus te reconnaître grâce à ta carte graphique ou ta carte son.
       Cookies : tu seras déconnecté des sites à chaque fermeture de Halo.</p>
   </section>
 
   <section>
-    <h3>Mots de passe</h3>
-    <button class="btn" data-open="chrome://password-manager/passwords">Ouvrir le gestionnaire de mots de passe</button>
+    <h3 data-en="Passwords">Mots de passe</h3>
+    <button class="btn" data-open="chrome://password-manager/passwords" data-en="Open the password manager">Ouvrir le gestionnaire de mots de passe</button>
   </section>
 
   <section>
-    <h3>Navigation</h3>
-    <div class="row"><span>Rouvrir les onglets au démarrage</span><button class="btn sm" data-open="chrome://settings/onStartup">Régler</button></div>
-    <div class="row"><span>Téléchargements</span><button class="btn sm" data-open="chrome://settings/downloads">Régler</button></div>
-    <div class="row"><span>Autorisations des sites</span><button class="btn sm" data-open="chrome://settings/content">Régler</button></div>
+    <h3 data-en="Browsing">Navigation</h3>
+    <div class="row"><span data-en="Reopen tabs on startup">Rouvrir les onglets au démarrage</span><button class="btn sm" data-open="chrome://settings/onStartup" data-en="Set">Régler</button></div>
+    <div class="row"><span data-en="Downloads">Téléchargements</span><button class="btn sm" data-open="chrome://settings/downloads" data-en="Set">Régler</button></div>
+    <div class="row"><span data-en="Site permissions">Autorisations des sites</span><button class="btn sm" data-open="chrome://settings/content" data-en="Set">Régler</button></div>
+    <div class="row"><span data-en="Language (Halo follows Windows)">Langue (Halo suit Windows)</span><button class="btn sm" data-open="chrome://settings/languages" data-en="Set">Régler</button></div>
   </section>
 
   <section>
-    <h3>Effacer les données de navigation</h3>
-    <div class="row"><span>Période (historique)</span>
+    <h3 data-en="Clear browsing data">Effacer les données de navigation</h3>
+    <div class="row"><span data-en="Time range (history)">Période (historique)</span>
       <select id="clrange" class="mini">
-        <option value="3600000">Dernière heure</option><option value="86400000">Dernières 24 h</option>
-        <option value="604800000">7 derniers jours</option><option value="0" selected>Depuis toujours</option>
+        <option value="3600000" data-en="Last hour">Dernière heure</option><option value="86400000" data-en="Last 24 hours">Dernières 24 h</option>
+        <option value="604800000" data-en="Last 7 days">7 derniers jours</option><option value="0" selected data-en="All time">Depuis toujours</option>
       </select>
     </div>
-    <label class="row"><span>Historique</span><input type="checkbox" id="clhist" checked></label>
-    <label class="row"><span>Cookies et données des sites</span><input type="checkbox" id="clcookies"></label>
-    <label class="row"><span>Images et fichiers en cache</span><input type="checkbox" id="clcache" checked></label>
-    <label class="row"><span>Liste des téléchargements</span><input type="checkbox" id="cldl"></label>
-    <button class="btn" id="clgo">Effacer les données</button>
-    <p class="note">Les cookies te déconnectent des sites. Tes mots de passe, favoris et réglages ne sont pas touchés.</p>
+    <label class="row"><span data-en="History">Historique</span><input type="checkbox" id="clhist" checked></label>
+    <label class="row"><span data-en="Cookies and site data">Cookies et données des sites</span><input type="checkbox" id="clcookies"></label>
+    <label class="row"><span data-en="Cached images and files">Images et fichiers en cache</span><input type="checkbox" id="clcache" checked></label>
+    <label class="row"><span data-en="Download list">Liste des téléchargements</span><input type="checkbox" id="cldl"></label>
+    <button class="btn" id="clgo" data-en="Clear data">Effacer les données</button>
+    <p class="note" data-en="Clearing cookies signs you out of sites. Your passwords, bookmarks and settings are not touched.">Les cookies te déconnectent des sites. Tes mots de passe, favoris et réglages ne sont pas touchés.</p>
   </section>
 
   <section>
-    <h3>Raccourcis de recherche</h3>
-    <p class="note" style="margin:0 0 8px">Tape par ex. <b>!yt minecraft</b> ou <b>minecraft !yt</b> dans la barre d'adresse.
+    <h3 data-en="Search shortcuts">Raccourcis de recherche</h3>
+    <p class="note" style="margin:0 0 8px" data-en="Type e.g. <b>!yt minecraft</b> or <b>minecraft !yt</b> in the address bar. Math: <b>= 12*7+3</b> in the address bar, or right on the home page.">Tape par ex. <b>!yt minecraft</b> ou <b>minecraft !yt</b> dans la barre d'adresse.
       Calcul : <b>= 12*7+3</b> dans la barre d'adresse, ou directement sur la page d'accueil.</p>
     <div class="keys" id="bangs"></div>
   </section>
 
   <section>
-    <h3>Raccourcis</h3>
+    <h3 data-en="Keyboard shortcuts">Raccourcis</h3>
     <div class="keys">
-      <kbd>Ctrl T</kbd><span>Nouvel onglet</span>
-      <kbd>Ctrl N</kbd><span>Nouvelle fenêtre</span>
-      <kbd>Ctrl Maj N</kbd><span>Fenêtre de navigation privée</span>
-      <kbd>Ctrl W</kbd><span>Fermer l'onglet</span>
-      <kbd>Ctrl Maj T</kbd><span>Rouvrir l'onglet fermé</span>
-      <kbd>Ctrl L</kbd><span>Barre d'adresse</span>
-      <kbd>Ctrl F</kbd><span>Chercher dans la page</span>
-      <kbd>Ctrl D</kbd><span>Ajouter aux favoris</span>
-      <kbd>Ctrl Maj B</kbd><span>Barre de favoris</span>
-      <kbd>Ctrl H</kbd><span>Historique</span>
-      <kbd>Ctrl J</kbd><span>Téléchargements</span>
-      <kbd>Ctrl Maj O</kbd><span>Favoris</span>
-      <kbd>Ctrl P</kbd><span>Imprimer</span>
-      <kbd>Ctrl S</kbd><span>Enregistrer la page</span>
-      <kbd>Ctrl U</kbd><span>Code source</span>
-      <kbd>Ctrl Maj S</kbd><span>Capture d'écran de la page</span>
-      <kbd>Ctrl Maj Suppr</kbd><span>Effacer les données</span>
-      <kbd>Ctrl Tab</kbd><span>Onglet suivant</span>
-      <kbd>Ctrl 1…9</kbd><span>Aller à l'onglet</span>
+      <kbd>Ctrl T</kbd><span data-en="New tab">Nouvel onglet</span>
+      <kbd>Ctrl N</kbd><span data-en="New window">Nouvelle fenêtre</span>
+      <kbd data-en="Ctrl Shift N">Ctrl Maj N</kbd><span data-en="Incognito window">Fenêtre de navigation privée</span>
+      <kbd>Ctrl W</kbd><span data-en="Close tab">Fermer l'onglet</span>
+      <kbd data-en="Ctrl Shift T">Ctrl Maj T</kbd><span data-en="Reopen closed tab">Rouvrir l'onglet fermé</span>
+      <kbd>Ctrl L</kbd><span data-en="Address bar">Barre d'adresse</span>
+      <kbd>Ctrl F</kbd><span data-en="Find in page">Chercher dans la page</span>
+      <kbd>Ctrl D</kbd><span data-en="Bookmark this page">Ajouter aux favoris</span>
+      <kbd data-en="Ctrl Shift B">Ctrl Maj B</kbd><span data-en="Bookmarks bar">Barre de favoris</span>
+      <kbd>Ctrl H</kbd><span data-en="History">Historique</span>
+      <kbd>Ctrl J</kbd><span data-en="Downloads">Téléchargements</span>
+      <kbd data-en="Ctrl Shift O">Ctrl Maj O</kbd><span data-en="Bookmarks">Favoris</span>
+      <kbd>Ctrl P</kbd><span data-en="Print">Imprimer</span>
+      <kbd>Ctrl S</kbd><span data-en="Save page">Enregistrer la page</span>
+      <kbd>Ctrl U</kbd><span data-en="Page source">Code source</span>
+      <kbd data-en="Ctrl Shift S">Ctrl Maj S</kbd><span data-en="Page screenshot">Capture d'écran de la page</span>
+      <kbd data-en="Ctrl Shift Del">Ctrl Maj Suppr</kbd><span data-en="Clear browsing data">Effacer les données</span>
+      <kbd>Ctrl Tab</kbd><span data-en="Next tab">Onglet suivant</span>
+      <kbd>Ctrl 1…9</kbd><span data-en="Go to tab">Aller à l'onglet</span>
       <kbd>Ctrl + / −</kbd><span>Zoom</span>
-      <kbd>F11</kbd><span>Plein écran</span>
-      <kbd>F12</kbd><span>Outils de développement</span>
+      <kbd>F11</kbd><span data-en="Full screen">Plein écran</span>
+      <kbd>F12</kbd><span data-en="Developer tools">Outils de développement</span>
     </div>
   </section>
 </div>
 <div id="toast"></div>
+<script src="langue.js"></script>
 <script type="module" src="panel.js"></script>
 </body>
 </html>

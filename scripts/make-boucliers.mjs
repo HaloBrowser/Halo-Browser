@@ -1,5 +1,5 @@
 // Halo V4 - fabrique "Boucliers Halo" à partir d'uBlock Origin Lite (vendor\ubol, non modifié)
-// - nom "Boucliers Halo" dans toutes les langues, icône bouclier Halo, identifiant fixe (clé)
+// - nom "Boucliers Halo" en français, "Halo Shields" dans les autres langues, icône bouclier Halo, identifiant fixe (clé)
 // - mode par défaut "optimal" partout (pubs, traqueurs, pubs YouTube), compteur sur l'icône
 // uBlock Origin Lite : (c) Raymond Hill, licence GPLv3 (voir LICENSE.txt, conservé dans la copie).
 // Usage : node make-boucliers.mjs <vendor\ubol> <dossier de sortie> <branding\toolbar> <config\keys\ids.json>
@@ -7,7 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 const [src, dst, icons, idsFile, popupDir] = process.argv.slice(2);
-const NAME = "Boucliers Halo";
+const NAME = "Boucliers Halo", NAME_EN = "Halo Shields";
+const MSG_NAME = "__MSG_extName__";   // traduit par Chromium (module chargé comme extension, pas comme composant)
 
 fs.rmSync(dst, { recursive: true, force: true });
 fs.cpSync(src, dst, { recursive: true });
@@ -16,7 +17,7 @@ fs.cpSync(src, dst, { recursive: true });
 const mf = path.join(dst, "manifest.json");
 const m = JSON.parse(fs.readFileSync(mf, "utf8"));
 m.key = JSON.parse(fs.readFileSync(idsFile, "utf8"))["halo-boucliers"].key;
-m.short_name = NAME;
+m.short_name = MSG_NAME;
 // Numéro de version unique à chaque build (4e nombre) : sinon Chrome garde l'ancien code du
 // moteur en cache dans les profils existants, et les mises à jour du Bouclier ne s'appliquent pas.
 {
@@ -58,29 +59,27 @@ m.author = "Halo (moteur : uBlock Origin Lite, Raymond Hill)";
 // fenêtre du bouclier façon Halo (haloV4\boucliers)
 if (popupDir) {
   fs.cpSync(popupDir, dst, { recursive: true });
+  // langue de la fenêtre du bouclier : mêmes fichiers que halo-core (français ou anglais)
+  const core = path.join(popupDir, "..", "extensions", "halo-core");
+  fs.copyFileSync(path.join(core, "i18n.js"), path.join(dst, "halo-i18n.js"));
+  fs.copyFileSync(path.join(core, "langue.js"), path.join(dst, "halo-langue.js"));
   m.action.default_popup = "halo-popup.html";
-  m.action.default_title = NAME;
+  m.action.default_title = MSG_NAME;
 }
-// Chargé comme composant interne, Chromium n'applique pas les traductions du manifeste :
-// on remplace les __MSG_…__ par le texte français (ou anglais à défaut)
-const msgs = loc => { try { return JSON.parse(fs.readFileSync(path.join(dst, "_locales", loc, "messages.json"), "utf8")); } catch { return {}; } };
-const fr = msgs("fr"), en = msgs(m.default_locale || "en");
-const resolve = v => typeof v === "string"
-  ? v.replace(/__MSG_(\w+)__/g, (_, k) => k === "extName" ? NAME : (fr[k] || en[k] || {}).message || "")
-  : Array.isArray(v) ? v.map(resolve) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)])) : v;
-Object.assign(m, resolve(m));
-m.name = NAME;
+// Textes du manifeste (__MSG_…__) : Chromium les traduit selon la langue de Halo (_locales)
+m.name = MSG_NAME;
 fs.writeFileSync(mf, JSON.stringify(m, null, 2) + "\n");
 
-// nom affiché (toutes les langues)
+// nom affiché : français ou anglais
 let n = 0;
 for (const loc of fs.readdirSync(path.join(dst, "_locales"))) {
   const f = path.join(dst, "_locales", loc, "messages.json");
   if (!fs.existsSync(f)) continue;
   const j = JSON.parse(fs.readFileSync(f, "utf8"));
-  if (j.extName) { j.extName.message = NAME; n++; }
-  if (j.dashboardName) j.dashboardName.message = NAME + (loc === "fr" ? " — Réglages" : " — Settings");
-  if (loc === "fr" && j.extShortDesc) j.extShortDesc.message = "Bloque les pubs, les traqueurs et les pubs YouTube.";
+  const fr = /^fr/.test(loc);
+  if (j.extName) { j.extName.message = fr ? NAME : NAME_EN; n++; }
+  if (j.dashboardName) j.dashboardName.message = fr ? NAME + " — Réglages" : NAME_EN + " — Settings";
+  if (j.extShortDesc) j.extShortDesc.message = fr ? "Bloque les pubs, les traqueurs et les pubs YouTube." : "Blocks ads, trackers and YouTube ads.";
   fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n");
 }
 

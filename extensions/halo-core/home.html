@@ -2,20 +2,20 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Nouvel onglet</title>
+<title data-en="New Tab">Nouvel onglet</title>
 <link rel="icon" href="img/halo_32.png">
 <link rel="stylesheet" href="home.css">
 </head>
 <body>
 <div id="wall"></div><div class="blob b1"></div><div class="blob b2"></div><div class="grain"></div>
 <section id="meteo" class="card" hidden></section>
-<section id="notes" class="card" hidden><textarea id="notesTxt" spellcheck="false" placeholder="Notes rapides… (enregistrées toutes seules)"></textarea></section>
+<section id="notes" class="card" hidden><textarea id="notesTxt" spellcheck="false" placeholder="Notes rapides… (enregistrées toutes seules)" data-en-placeholder="Quick notes… (saved automatically)"></textarea></section>
 <a id="wallCredit" hidden target="_blank" rel="noopener"></a>
 <div id="upd" hidden role="status">
   <span class="dot"></span>
   <span id="updText"></span>
-  <a id="updGo" href="#">Télécharger</a>
-  <button id="updX" title="Me le rappeler dans 3 jours" aria-label="Fermer">
+  <a id="updGo" href="#" data-en="Download">Télécharger</a>
+  <button id="updX" title="Me le rappeler dans 3 jours" aria-label="Fermer" data-en-title="Remind me in 3 days" data-en-aria-label="Close">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
   </button>
 </div>
@@ -25,47 +25,48 @@
   <div id="date"></div>
   <form id="f">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="Rechercher sur le Web ou saisir une adresse">
+    <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="Rechercher sur le Web ou saisir une adresse" data-en-placeholder="Search the web or type a URL">
   </form>
   <div id="calc"></div>
   <div id="sites"></div>
 </main>
-<button id="widgetBtn" title="Widgets : météo, notes, statistiques">
+<button id="widgetBtn" title="Widgets : météo, notes, statistiques" data-en-title="Widgets: weather, notes, stats">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
 </button>
-<button id="themeBtn" title="Personnaliser : thème et fond d'écran">
+<button id="themeBtn" title="Personnaliser : thème et fond d'écran" data-en-title="Customize: theme and wallpaper">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7H17c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/></svg>
 </button>
 <section id="stats" hidden>
-  <h2>Statistiques</h2>
+  <h2 data-en="Stats">Statistiques</h2>
   <div class="row">
-    <div><b id="stBlocked" class="c1">0</b><span>Traqueurs et pubs bloqués</span></div>
-    <div><b id="stBytes" class="c2">0</b><span>Bande passante économisée</span></div>
-    <div><b id="stTime" class="c3">0</b><span>Temps gagné</span></div>
+    <div><b id="stBlocked" class="c1">0</b><span data-en="Trackers and ads blocked">Traqueurs et pubs bloqués</span></div>
+    <div><b id="stBytes" class="c2">0</b><span data-en="Bandwidth saved">Bande passante économisée</span></div>
+    <div><b id="stTime" class="c3">0</b><span data-en="Time saved">Temps gagné</span></div>
   </div>
-  <div id="semaine" hidden><div class="bars"></div><span>Pubs et traqueurs bloqués ces 7 derniers jours</span></div>
+  <div id="semaine" hidden><div class="bars"></div><span data-en="Ads and trackers blocked in the last 7 days">Pubs et traqueurs bloqués ces 7 derniers jours</span></div>
 </section>
 <div id="themes">
-  <h3>Thème</h3>
+  <h3 data-en="Theme">Thème</h3>
   <div id="thList"></div>
-  <div id="thPerso"><span>Sur mesure</span><input type="color" id="perso1" title="Couleur 1"><input type="color" id="perso2" title="Couleur 2"></div>
-  <h3>Fond d'écran</h3>
+  <div id="thPerso"><span data-en="Custom">Sur mesure</span><input type="color" id="perso1" title="Couleur 1" data-en-title="Color 1"><input type="color" id="perso2" title="Couleur 2" data-en-title="Color 2"></div>
+  <h3 data-en="Wallpaper">Fond d'écran</h3>
   <div class="seg" id="fondSeg">
-    <button data-f="aucun">Aucun</button><button data-f="jour">Image du jour</button><button data-f="photo">Ma photo</button>
+    <button data-f="aucun" data-en="None">Aucun</button><button data-f="jour" data-en="Picture of the day">Image du jour</button><button data-f="photo" data-en="My photo">Ma photo</button>
   </div>
   <input type="file" id="fondFile" accept="image/*" hidden>
-  <label class="sl" id="flouRow">Flou <input type="range" id="flou" min="0" max="30" step="1"></label>
-  <label class="sl" id="sombreRow">Assombrir <input type="range" id="sombre" min="0" max="80" step="5"></label>
-  <a id="importLink" href="bienvenue.html#importer">Importer favoris et historique d'un autre navigateur</a>
+  <label class="sl" id="flouRow"><span data-en="Blur">Flou</span> <input type="range" id="flou" min="0" max="30" step="1"></label>
+  <label class="sl" id="sombreRow"><span data-en="Darken">Assombrir</span> <input type="range" id="sombre" min="0" max="80" step="5"></label>
+  <a id="importLink" href="bienvenue.html#importer" data-en="Import bookmarks and history from another browser">Importer favoris et historique d'un autre navigateur</a>
 </div>
 <div id="widgetsMenu">
   <h3>Widgets</h3>
-  <label class="ck"><input type="checkbox" data-w="meteo"> 🌤️ Météo</label>
-  <input id="ville" placeholder="Ta ville, puis Entrée (ex. Lausanne)" autocomplete="off" spellcheck="false" hidden>
-  <label class="ck"><input type="checkbox" data-w="notes"> 📝 Notes rapides</label>
-  <label class="ck"><input type="checkbox" data-w="stats"> 🛡️ Statistiques</label>
-  <label class="ck"><input type="checkbox" data-w="semaine"> 📊 Graphique de la semaine</label>
+  <label class="ck"><input type="checkbox" data-w="meteo"> <span data-en="🌤️ Weather">🌤️ Météo</span></label>
+  <input id="ville" placeholder="Ta ville, puis Entrée (ex. Lausanne)" data-en-placeholder="Your city, then Enter (e.g. London)" autocomplete="off" spellcheck="false" hidden>
+  <label class="ck"><input type="checkbox" data-w="notes"> <span data-en="📝 Quick notes">📝 Notes rapides</span></label>
+  <label class="ck"><input type="checkbox" data-w="stats"> <span data-en="🛡️ Stats">🛡️ Statistiques</span></label>
+  <label class="ck"><input type="checkbox" data-w="semaine"> <span data-en="📊 Weekly chart">📊 Graphique de la semaine</span></label>
 </div>
+<script src="langue.js"></script>
 <script type="module" src="home.js"></script>
 </body>
 </html>

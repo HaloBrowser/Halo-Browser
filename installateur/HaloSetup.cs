@@ -2,8 +2,8 @@
 // Fenêtre au style Halo autour de l'installateur Chromium (mini_installer.exe), embarqué à la fin
 // de ce programme par scripts\06-interface-setup.ps1. Compilé avec le csc de .NET Framework (C# 5).
 //
-// Aperçu des écrans sans rien installer : Halo-setup.exe --apercu=bienvenue|installation|fin|erreur
-// Sans fenêtre : --silencieux (installe) ; --maj, --desactiver : mise à jour automatique (HaloMaj.cs)
+// Aperçu des écrans sans rien installer : Halo-setup.exe --apercu=bienvenue|installation|fin|erreur  [--en]
+// Sans fenêtre : --silencieux (installe ; utilisé par HaloMaj.exe, voir HaloMaj.cs)
 
 using System;
 using System.Diagnostics;
@@ -27,8 +27,9 @@ namespace HaloSetup
         [STAThread]
         public static int Main(string[] args)
         {
-            if (Array.IndexOf(args, "--maj") >= 0 || Array.IndexOf(args, "--desactiver") >= 0) return Maj.Run(args);
             if (Array.IndexOf(args, "--silencieux") >= 0) return Setup.Silent();
+            if (Array.IndexOf(args, "--en") >= 0) Setup.FR = false;
+            if (Array.IndexOf(args, "--fr") >= 0) Setup.FR = true;
             var app = new Application();
             var ctl = new Setup(args);
             return app.Run(ctl.Window);
@@ -58,11 +59,46 @@ namespace HaloSetup
             self = Process.GetCurrentProcess().MainModule.FileName;
             chromeExe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                      @"Halo\Application\chrome.exe");
-            Window = (Window)XamlReader.Parse(Xaml);
+            Window = (Window)XamlReader.Parse(Traduire(Xaml));
             Wire();
         }
 
         T F<T>(string name) where T : class { return Window.FindName(name) as T; }
+
+        // Langue : français si Windows est en français, anglais sinon
+        // (--en / --fr : forcer la langue, pour les aperçus)
+        internal static bool FR = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
+        static string L(string fr, string en) { return FR ? fr : en; }
+        static readonly string[] XamlEn = {
+            "Title='Installation de Halo'", "Title='Halo Setup'",
+            "Text='Bienvenue dans'", "Text='Welcome to'",
+            "Text='Le navigateur rapide qui bloque les pubs et les traqueurs, basé sur Chromium.'", "Text='The fast browser that blocks ads and trackers, built on Chromium.'",
+            "Text='Bouclier intégré : pubs, traqueurs et pubs YouTube'", "Text='Built-in shield: ads, trackers and YouTube ads'",
+            "Text='Traqueurs de Chrome désactivés'", "Text='Chrome&apos;s tracking turned off'",
+            "Text='Vos sites et vos comptes Google marchent comme sur Chrome'", "Text='Your sites and Google accounts work just like in Chrome'",
+            "Content='Créer un raccourci sur le Bureau'", "Content='Create a desktop shortcut'",
+            "Content='Installer Halo'", "Content='Install Halo'",
+            "Text='Installation de Halo'", "Text='Installing Halo'",
+            "Text='Préparation des fichiers…'", "Text='Preparing files…'",
+            "Text='Ça ne prend qu&apos;un instant.'", "Text='This only takes a moment.'",
+            "Text='Halo est prêt'", "Text='Halo is ready'",
+            "Text='Halo est installé. Retrouvez-le dans le menu Démarrer. Il se mettra à jour tout seul. Bonne navigation, sans pubs ni traqueurs.'",
+            "Text='Halo is installed. You&apos;ll find it in the Start menu, and it updates itself. Enjoy browsing without ads or trackers.'",
+            "Content='Lancer Halo'", "Content='Launch Halo'",
+            "Content='Fermer'", "Content='Close'",
+            "Text='L&apos;installation n&apos;a pas abouti'", "Text='Setup didn&apos;t finish'",
+            "Content='Réessayer'", "Content='Try again'"
+        };
+        static string Traduire(string xaml)
+        {
+            if (FR) return xaml;
+            for (int i = 0; i < XamlEn.Length; i += 2)
+            {
+                if (xaml.IndexOf(XamlEn[i], StringComparison.Ordinal) < 0) throw new Exception("Texte introuvable : " + XamlEn[i]);
+                xaml = xaml.Replace(XamlEn[i], XamlEn[i + 1]);
+            }
+            return xaml;
+        }
 
         void Wire()
         {
@@ -85,10 +121,12 @@ namespace HaloSetup
 
             F<TextBlock>("TxtVersion").Text = "Version " + Version;
             bool update = File.Exists(chromeExe);
-            F<Button>("BtnInstall").Content = update ? "Mettre à jour Halo" : "Installer Halo";
+            F<Button>("BtnInstall").Content = update ? L("Mettre à jour Halo", "Update Halo") : L("Installer Halo", "Install Halo");
             F<TextBlock>("TxtWhere").Text = update
-                ? "Halo est déjà installé : il sera mis à jour. Vos favoris, mots de passe et réglages sont conservés."
-                : "Installé pour vous seul, sans droits d'administrateur, dans %LOCALAPPDATA%\\Halo  ·  environ 600 Mo";
+                ? L("Halo est déjà installé : il sera mis à jour. Vos favoris, mots de passe et réglages sont conservés.",
+                    "Halo is already installed: it will be updated. Your bookmarks, passwords and settings are kept.")
+                : L("Installé pour vous seul, sans droits d'administrateur, dans %LOCALAPPDATA%\\Halo  ·  environ 600 Mo",
+                    "Installed just for you, no admin rights needed, in %LOCALAPPDATA%\\Halo  ·  about 600 MB");
 
             timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
             timer.Tick += delegate { Tick(); };
@@ -97,9 +135,9 @@ namespace HaloSetup
             {
                 if (!a.StartsWith("--apercu=")) continue;
                 var page = a.Substring(9);
-                if (page == "installation") { Show("PageInstall"); Spin(true); target = shown = 62; F<TextBlock>("TxtStatus").Text = "Installation du bouclier et des réglages…"; Window.Loaded += delegate { Draw(); }; }
+                if (page == "installation") { Show("PageInstall"); Spin(true); target = shown = 62; F<TextBlock>("TxtStatus").Text = L("Installation du bouclier et des réglages…", "Installing the shield and settings…"); Window.Loaded += delegate { Draw(); }; }
                 else if (page == "fin") Show("PageDone");
-                else if (page == "erreur") { Show("PageError"); F<TextBlock>("TxtError").Text = "Code d'erreur : 12. Réessayez, ou redémarrez l'ordinateur puis relancez l'installation."; }
+                else if (page == "erreur") { Show("PageError"); F<TextBlock>("TxtError").Text = L("Code d'erreur : 12. Réessayez, ou redémarrez l'ordinateur puis relancez l'installation.", "Error code: 12. Try again, or restart your computer and run setup again."); }
                 F<Button>("BtnInstall").IsEnabled = false;
             }
         }
@@ -143,7 +181,7 @@ namespace HaloSetup
             {
                 double t = (DateTime.Now - runStart).TotalSeconds;
                 target = Math.Max(target, 25 + 70 * (1 - Math.Exp(-t / 18.0)));
-                F<TextBlock>("TxtStatus").Text = t < 4 ? "Copie de Halo…" : t < 12 ? "Installation du bouclier et des réglages…" : "Finalisation…";
+                F<TextBlock>("TxtStatus").Text = t < 4 ? L("Copie de Halo…", "Copying Halo…") : t < 12 ? L("Installation du bouclier et des réglages…", "Installing the shield and settings…") : L("Finalisation…", "Finishing…");
             }
             shown += (target - shown) * 0.12;
             Draw();
@@ -164,7 +202,7 @@ namespace HaloSetup
         {
             if (HaloRunning())
             {
-                F<TextBlock>("TxtError").Text = "Halo est ouvert. Fermez toutes ses fenêtres, puis cliquez sur Réessayer.";
+                F<TextBlock>("TxtError").Text = L("Halo est ouvert. Fermez toutes ses fenêtres, puis cliquez sur Réessayer.", "Halo is open. Close all its windows, then click Try again.");
                 Show("PageError");
                 return;
             }
@@ -174,7 +212,7 @@ namespace HaloSetup
             Spin(true);
             shown = target = 0;
             running = false;
-            F<TextBlock>("TxtStatus").Text = "Préparation des fichiers…";
+            F<TextBlock>("TxtStatus").Text = L("Préparation des fichiers…", "Preparing files…");
             timer.Start();
             bool desktop = F<CheckBox>("ChkDesktop").IsChecked == true;
             var th = new Thread(delegate() { Work(desktop); });
@@ -186,7 +224,7 @@ namespace HaloSetup
 
         // Codes de fin de l'installateur Chromium qui veulent dire « c'est installé »
         // (30 = Halo était ouvert : la nouvelle version s'appliquera à sa fermeture)
-        public static bool InstallOk(int code) { return code == 0 || code == 1 || code == 2 || code == 3 || code == 30; }
+        public static bool InstallOk(int code) { return Maj.InstallOk(code); }
 
         static string SelfPath() { return Process.GetCurrentProcess().MainModule.FileName; }
 
@@ -199,7 +237,6 @@ namespace HaloSetup
             string exe = Path.Combine(dir, "mini_installer.exe");
             code = -1;
             string error = null;
-            long uiLength = 0;
             try
             {
                 Directory.CreateDirectory(dir);
@@ -210,8 +247,7 @@ namespace HaloSetup
                     var br = new BinaryReader(fs);
                     long len = br.ReadInt64();
                     if (Encoding.ASCII.GetString(br.ReadBytes(8)) != Magic || len <= 0 || len > fs.Length)
-                        throw new Exception("Ce fichier d'installation est incomplet. Téléchargez-le à nouveau.");
-                    uiLength = fs.Length - 16 - len;
+                        throw new Exception(L("Ce fichier d'installation est incomplet. Téléchargez-le à nouveau.", "This setup file is incomplete. Please download it again."));
                     fs.Seek(-16 - len, SeekOrigin.End);
                     using (var outf = new FileStream(exe, FileMode.Create, FileAccess.Write))
                     {
@@ -220,7 +256,7 @@ namespace HaloSetup
                         while (done < len)
                         {
                             int n = fs.Read(buf, 0, (int)Math.Min(buf.Length, len - done));
-                            if (n <= 0) throw new Exception("Lecture du fichier d'installation impossible.");
+                            if (n <= 0) throw new Exception(L("Lecture du fichier d'installation impossible.", "Can't read the setup file."));
                             outf.Write(buf, 0, n);
                             done += n;
                             progress(25.0 * done / len);
@@ -240,8 +276,8 @@ namespace HaloSetup
                 if (!(InstallOk(code) && File.Exists(Maj.ChromeExe)))
                 {
                     error = code == 4
-                        ? "Une version plus récente de Halo est déjà installée."
-                        : "Code d'erreur : " + code + ". Fermez Halo s'il est ouvert, puis réessayez.";
+                        ? L("Une version plus récente de Halo est déjà installée.", "A newer version of Halo is already installed.")
+                        : L("Code d'erreur : ", "Error code: ") + code + L(". Fermez Halo s'il est ouvert, puis réessayez.", ". Close Halo if it's open, then try again.");
                 }
             }
             catch (Exception e) { error = e.Message; }
@@ -249,8 +285,8 @@ namespace HaloSetup
             {
                 try { Directory.Delete(dir, true); } catch { }
             }
-            // 3. mise à jour automatique (copie de ce programme + tâche Windows)
-            if (error == null) Maj.InstallUpdater(self, uiLength);
+            // 3. programme de mise à jour (HaloMaj.exe), lancé par Halo quand il est ouvert
+            if (error == null) Maj.InstallUpdater();
             return error;
         }
 
@@ -286,7 +322,7 @@ namespace HaloSetup
             if (error == null)
             {
                 target = 100;
-                F<TextBlock>("TxtStatus").Text = "Terminé";
+                F<TextBlock>("TxtStatus").Text = L("Terminé", "Done");
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
                 t.Tick += delegate { t.Stop(); timer.Stop(); installing = false; Spin(false); F<UIElement>("BtnClose").Visibility = Visibility.Visible; Show("PageDone"); };
                 t.Start();

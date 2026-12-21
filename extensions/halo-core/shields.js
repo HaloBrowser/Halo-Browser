@@ -1,4 +1,5 @@
 // Boucliers Halo - repris de Halo 1.3.3 (shields.js), partagés par l'accueil et le service worker
+import { FR, T } from "./i18n.js";
 
 // Paramètres de pistage retirés des liens (comme le "query filtering" de Brave)
 export const TRACK = [
@@ -13,24 +14,24 @@ export const TRACK = [
 export const BANGS = {
   g: ["Google", "https://www.google.com/search?q="],
   yt: ["YouTube", "https://www.youtube.com/results?search_query="],
-  w: ["Wikipédia", "https://fr.wikipedia.org/w/index.php?search="],
-  wen: ["Wikipedia (EN)", "https://en.wikipedia.org/w/index.php?search="],
+  w: [T("Wikipédia", "Wikipedia"), `https://${T("fr", "en")}.wikipedia.org/w/index.php?search=`],
+  ...(FR ? { wen: ["Wikipedia (EN)", "https://en.wikipedia.org/w/index.php?search="] } : {}),
   gh: ["GitHub", "https://github.com/search?q="],
   r: ["Reddit", "https://www.reddit.com/search/?q="],
-  a: ["Amazon", "https://www.amazon.fr/s?k="],
+  a: ["Amazon", T("https://www.amazon.fr/s?k=", "https://www.amazon.com/s?k=")],
   ddg: ["DuckDuckGo", "https://duckduckgo.com/?q="],
   b: ["Bing", "https://www.bing.com/search?q="],
   br: ["Brave Search", "https://search.brave.com/search?q="],
   t: ["Twitch", "https://www.twitch.tv/search?term="],
   m: ["Google Maps", "https://www.google.com/maps/search/"],
   i: ["Google Images", "https://www.google.com/search?tbm=isch&q="],
-  tr: ["Google Traduction", "https://translate.google.com/?sl=auto&tl=fr&text="],
+  tr: [T("Google Traduction", "Google Translate"), `https://translate.google.com/?sl=auto&tl=${T("fr", "en")}&text=`],
   p: ["Perplexity", "https://www.perplexity.ai/search?q="],
   c: ["Claude", "https://claude.ai/new?q="],
   x: ["X / Twitter", "https://x.com/search?q="],
   s: ["Steam", "https://store.steampowered.com/search/?term="],
   npm: ["npm", "https://www.npmjs.com/search?q="],
-  mdn: ["MDN", "https://developer.mozilla.org/fr/search?q="]
+  mdn: ["MDN", `https://developer.mozilla.org/${T("fr", "en-US")}/search?q=`]
 };
 
 export function bang(text) {
@@ -75,19 +76,19 @@ export function calc(text) {
   try {
     const v = expr();
     if (i !== tok.length || typeof v !== "number" || !isFinite(v)) return null;
-    return String(Math.round(v * 1e10) / 1e10).replace(".", ",");
+    return FR ? String(Math.round(v * 1e10) / 1e10).replace(".", ",") : String(Math.round(v * 1e10) / 1e10);
   } catch { return null; }
 }
 
 // Thèmes de Halo 1.3.3 (page d'accueil)
 export const THEMES = {
-  neon:   { n: "Néon violet", a1: "#7c5cff", a2: "#00e5ff", fg: "#ffffff", glass: "rgba(255,255,255,.08)", page: "#0d0b1e", bg1: "rgba(40,20,80,.92)", bg2: "rgba(10,20,50,.92)", inp: "rgba(0,0,0,.35)" },
-  rouge:  { n: "Cyber rouge", a1: "#ff2d55", a2: "#ff9f0a", fg: "#f5eaea", glass: "rgba(255,255,255,.08)", page: "#14070a", bg1: "rgba(60,10,25,.92)", bg2: "rgba(20,6,10,.95)", inp: "rgba(0,0,0,.4)" },
-  ocean:  { n: "Océan", a1: "#0a84ff", a2: "#30d5c8", fg: "#e6f2ff", glass: "rgba(255,255,255,.08)", page: "#06141f", bg1: "rgba(6,40,70,.92)", bg2: "rgba(4,16,31,.95)", inp: "rgba(0,0,0,.35)" },
-  foret:  { n: "Forêt", a1: "#34c759", a2: "#a3e635", fg: "#e8f5ec", glass: "rgba(255,255,255,.08)", page: "#07130c", bg1: "rgba(13,42,26,.92)", bg2: "rgba(7,19,12,.95)", inp: "rgba(0,0,0,.35)" },
-  sunset: { n: "Sunset rose", a1: "#ff5fa2", a2: "#ffb86c", fg: "#fbeaf3", glass: "rgba(255,255,255,.09)", page: "#1a0a1f", bg1: "rgba(58,16,48,.92)", bg2: "rgba(31,10,37,.95)", inp: "rgba(0,0,0,.35)" },
-  noir:   { n: "Noir minimal", a1: "#8a8a8a", a2: "#dddddd", fg: "#eeeeee", glass: "rgba(255,255,255,.07)", page: "#0a0a0a", bg1: "rgba(24,24,24,.98)", bg2: "rgba(10,10,10,.98)", inp: "rgba(255,255,255,.07)" },
-  clair:  { n: "Clair", a1: "#5b5bd6", a2: "#0ea5e9", fg: "#1b1b2f", glass: "rgba(0,0,0,.07)", page: "#ffffff", bg1: "rgba(244,244,251,.98)", bg2: "rgba(228,231,245,.98)", inp: "rgba(255,255,255,.85)" }
+  neon:   { n: T("Néon violet", "Neon purple"), a1: "#7c5cff", a2: "#00e5ff", fg: "#ffffff", glass: "rgba(255,255,255,.08)", page: "#0d0b1e", bg1: "rgba(40,20,80,.92)", bg2: "rgba(10,20,50,.92)", inp: "rgba(0,0,0,.35)" },
+  rouge:  { n: T("Cyber rouge", "Cyber red"), a1: "#ff2d55", a2: "#ff9f0a", fg: "#f5eaea", glass: "rgba(255,255,255,.08)", page: "#14070a", bg1: "rgba(60,10,25,.92)", bg2: "rgba(20,6,10,.95)", inp: "rgba(0,0,0,.4)" },
+  ocean:  { n: T("Océan", "Ocean"), a1: "#0a84ff", a2: "#30d5c8", fg: "#e6f2ff", glass: "rgba(255,255,255,.08)", page: "#06141f", bg1: "rgba(6,40,70,.92)", bg2: "rgba(4,16,31,.95)", inp: "rgba(0,0,0,.35)" },
+  foret:  { n: T("Forêt", "Forest"), a1: "#34c759", a2: "#a3e635", fg: "#e8f5ec", glass: "rgba(255,255,255,.08)", page: "#07130c", bg1: "rgba(13,42,26,.92)", bg2: "rgba(7,19,12,.95)", inp: "rgba(0,0,0,.35)" },
+  sunset: { n: T("Sunset rose", "Pink sunset"), a1: "#ff5fa2", a2: "#ffb86c", fg: "#fbeaf3", glass: "rgba(255,255,255,.09)", page: "#1a0a1f", bg1: "rgba(58,16,48,.92)", bg2: "rgba(31,10,37,.95)", inp: "rgba(0,0,0,.35)" },
+  noir:   { n: T("Noir minimal", "Pure black"), a1: "#8a8a8a", a2: "#dddddd", fg: "#eeeeee", glass: "rgba(255,255,255,.07)", page: "#0a0a0a", bg1: "rgba(24,24,24,.98)", bg2: "rgba(10,10,10,.98)", inp: "rgba(255,255,255,.07)" },
+  clair:  { n: T("Clair", "Light"), a1: "#5b5bd6", a2: "#0ea5e9", fg: "#1b1b2f", glass: "rgba(0,0,0,.07)", page: "#ffffff", bg1: "rgba(244,244,251,.98)", bg2: "rgba(228,231,245,.98)", inp: "rgba(255,255,255,.85)" }
 };
 
 // Thème sur mesure : clé « c:RRGGBB:RRGGBB » (2 couleurs). Toujours sombre ; le navigateur calcule
@@ -103,11 +104,11 @@ export function themeOf(key) {
   if (!m) return THEMES.neon;
   const a1 = "#" + m[1].toLowerCase(), a2 = "#" + m[2].toLowerCase();
   const page = mixHex("#0b0b12", a1, .07);
-  return { n: "Sur mesure", a1, a2, fg: mixHex("#f2f2f7", a1, .06), glass: "rgba(255,255,255,.08)", page,
+  return { n: T("Sur mesure", "Custom"), a1, a2, fg: mixHex("#f2f2f7", a1, .06), glass: "rgba(255,255,255,.08)", page,
            bg1: rgba(mixHex(page, a1, .22), .92), bg2: rgba(mixHex(page, a1, .06), .95), inp: "rgba(0,0,0,.35)" };
 }
 
 export const DEFAULT_SITES = [
   "https://www.youtube.com", "https://claude.ai", "https://www.perplexity.ai", "https://github.com",
-  "https://discord.com/app", "https://fr.wikipedia.org", "https://www.reddit.com", "https://www.twitch.tv"
+  "https://discord.com/app", T("https://fr.wikipedia.org", "https://en.wikipedia.org"), "https://www.reddit.com", "https://www.twitch.tv"
 ];

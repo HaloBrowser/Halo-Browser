@@ -23,6 +23,7 @@
   },
   "permissions": [
     "storage",
+    "alarms",
     "topSites",
     "history",
     "search",
