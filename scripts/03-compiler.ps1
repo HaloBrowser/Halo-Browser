@@ -1,6 +1,8 @@
 ﻿# Halo V4 - étape 3 : compiler Halo (Chromium + branding)
 # 1re compilation : 2 à 6 h. Les suivantes : quelques minutes à 30 min.
 # Peut être interrompu (Ctrl+C) et relancé : ça reprend où ça s'était arrêté.
+# -Doux : en arrière-plan (priorité basse, la moitié des cœurs), pour pouvoir utiliser le PC pendant ce temps.
+param([switch]$Doux)
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\env.ps1"
@@ -17,7 +19,12 @@ $log = "$HaloRoot\build-log.txt"
 Write-Host "Compilation... (journal : $log)" -ForegroundColor Cyan
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $ErrorActionPreference = "Continue"   # les avertissements du compilateur ne doivent pas arrêter le script
-autoninja -C $OutDir chrome 2>&1 | Tee-Object -FilePath $log
+$options = @()
+if ($Doux) {
+  (Get-Process -Id $PID).PriorityClass = 'Idle'   # les programmes lancés ensuite en héritent
+  $options = '-local_jobs', [string][math]::Max(2, [int]([Environment]::ProcessorCount / 2))
+}
+autoninja -C $OutDir @options chrome 2>&1 | Tee-Object -FilePath $log
 $code = $LASTEXITCODE
 $sw.Stop()
 

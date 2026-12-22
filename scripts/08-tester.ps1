@@ -161,6 +161,18 @@ foreach ($lang in 'en', 'fr') {
   $ErrorActionPreference = 'Stop'
   Stop-TestHalo
 }
+
+# ---------- clic sur un bouton dont l'ombre change (plantage STATUS_BREAKPOINT de Halo 1.0.0 à 1.0.11) ----------
+Start-Process $Exe -ArgumentList "--user-data-dir=$Profil", "--remote-debugging-port=$Port", '--no-first-run', '--mute-audio',
+  '--window-position=-3000,0', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', 'about:blank'
+Start-Sleep 7
+$ErrorActionPreference = 'Continue'
+& $node "$PSScriptRoot\tests\crash-bouton.mjs" $Port 2>&1 | ForEach-Object {
+  $r = "$_"
+  if ($r -like 'RESULTAT|*') { $p = $r.Split('|', 4); Add-Resultat $p[1] ($p[2] -ne 'ECHEC') $p[3] ($p[2] -eq 'INFO') }
+}
+$ErrorActionPreference = 'Stop'
+Stop-TestHalo
 $dmp = @(Get-ChildItem "$Profil\Crashpad\reports" -Filter *.dmp -EA SilentlyContinue)
 Add-Resultat 'Aucun plantage' ($dmp.Count -eq 0) "$($dmp.Count) rapport(s) de plantage"
 Remove-Item $fauxMaj, $fauxMajLog -Force -EA SilentlyContinue

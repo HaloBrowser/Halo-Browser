@@ -5,6 +5,11 @@ is_debug = false
 is_component_build = false
 target_cpu = "x64"
 
+# Pas de contrôles « développeur » (DCHECK) : Chromium les active par défaut hors version officielle,
+# et chacun ferme la page (« Aïe aïe aïe », STATUS_BREAKPOINT) à la moindre incohérence sans gravité.
+# Chrome, Edge et Brave sont livrés sans. NE PAS ENLEVER (Halo 1.0.0 à 1.0.11 plantait à cause de ça).
+dcheck_always_on = false
+
 # Pas de symboles de débogage : compilation et disque bien plus légers
 symbol_level = 0
 blink_symbol_level = 0

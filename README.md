@@ -41,7 +41,7 @@
 
 ## Installer Halo
 
-1. **[Télécharge `Halo-setup.exe`](https://github.com/HaloBrowser/Halo-Browser/releases/latest/download/Halo-setup.exe)** (environ 225 Mo, Windows 10 ou 11 en 64 bits).
+1. **[Télécharge `Halo-setup.exe`](https://github.com/HaloBrowser/Halo-Browser/releases/latest/download/Halo-setup.exe)** (environ 190 Mo, Windows 10 ou 11 en 64 bits).
 2. Lance le fichier, puis clique sur **Installer Halo**. Pas besoin d'être administrateur.
 3. C'est fini : Halo s'ouvre, et il se mettra à jour tout seul.
 
