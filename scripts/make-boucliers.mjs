@@ -8,6 +8,18 @@ import path from "node:path";
 
 const [src, dst, icons, idsFile, popupDir] = process.argv.slice(2);
 const NAME = "Boucliers Halo", NAME_EN = "Halo Shields";
+const YT = ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://music.youtube.com/*", "https://www.youtube-nocookie.com/*"];
+const YT_OFF = "halo-bouclier-coupe";   // noté dans YouTube seulement quand l'utilisateur y coupe le Bouclier
+// Encarts des suggestions : UNIQUEMENT des règles officielles (EasyList / uBlock), au mot près. Ne jamais cacher
+// un emplacement tout court (ytd-ad-slot-renderer, #player-ads…) : YouTube pose de faux emplacements pour
+// repérer les bloqueurs, et les listes ont une exception exprès pour #player-ads (constaté le 2026-12-30).
+const YT_RULES = [
+  "ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer)",
+  "#contents > ytd-rich-item-renderer:has(> ytd-ad-slot-renderer)",
+  "ytd-item-section-renderer > .ytd-item-section-renderer > ytd-ad-slot-renderer.style-scope",
+  ".ytd-watch-flexy > .ytd-watch-next-secondary-results-renderer > ytd-ad-slot-renderer.ytd-watch-next-secondary-results-renderer",
+];
+const YT_CSS = YT_RULES.join(",") + "{display:none!important}";
 const MSG_NAME = "__MSG_extName__";   // traduit par Chromium (module chargé comme extension, pas comme composant)
 
 fs.rmSync(dst, { recursive: true, force: true });
@@ -102,56 +114,72 @@ if (popupDir) {
   fs.appendFileSync(bf, "\nimport '../halo-stats.js'; // HALO: statistiques de la page d'accueil\n");
   const mm = JSON.parse(fs.readFileSync(mf, "utf8"));
   if (!mm.permissions.includes("declarativeNetRequestFeedback")) mm.permissions.push("declarativeNetRequestFeedback");
-  // Protection YouTube aussi déclarée dans le manifeste : prête dès le démarrage de Halo.
-  // (les scripts enregistrés « à chaud » plus bas arrivent trop tard pour la 1re page ouverte
-  // au lancement -> pub sur la 1re vidéo, constaté le 2026-12-20). Le script ne s'exécute qu'une fois.
+  // YouTube : les scripts d'uBlock (non modifiés) sont déclarés dans le manifeste, donc présents dès
+  // la 1re page ouverte au lancement. Enregistrés « à chaud » par le moteur, ils arrivent trop tard :
+  // page à moitié protégée -> pubs, et YouTube repère le bloqueur (constaté le 2026-12-29).
+  // Bouclier coupé sur YouTube : halo-yt-<monde>.js vide la liste des sites, uBlock ne fait plus rien.
   mm.content_scripts = mm.content_scripts || [];
-  mm.content_scripts.push({
-    matches: ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://music.youtube.com/*", "https://www.youtube-nocookie.com/*"],
-    js: ["halo-youtube.js"], run_at: "document_start", all_frames: true, world: "MAIN",
-  });
+  const details = JSON.parse(fs.readFileSync(path.join(dst, "rulesets", "ruleset-details.json"), "utf8"));
+  const actives = details.filter(d => d.enabled || /^fra-/.test(d.id)).map(d => d.id);
+  for (const world of ["ISOLATED", "MAIN"]) {
+    const dir = `rulesets/scripting/scriptlet/${world.toLowerCase()}`;
+    const files = actives.map(id => `${dir}/${id}.js`).filter(f => fs.existsSync(path.join(dst, f)));
+    if (!files.includes(`${dir}/ublock-filters.js`)) throw new Error("scripts uBlock pour YouTube introuvables : " + world);
+    const begin = fs.readFileSync(path.join(dst, dir, "scriptlet-begin.js"), "utf8");
+    const secret = /\}\)\("([0-9a-f-]{36})"\);/.exec(begin);
+    if (!secret || !begin.includes("scriptletGlobals.origins")) throw new Error("scriptlet-begin.js : format inattendu");
+    const guard = `halo-yt-${world.toLowerCase()}.js`;
+    fs.writeFileSync(path.join(dst, guard), "// HALO : Bouclier coupé sur YouTube -> les scripts d'uBlock qui suivent ne font rien\n" +
+      `(() => { try { if (localStorage.getItem("${YT_OFF}") === "1") self["${secret[1]}"].origins = [];` +
+      // encarts pub des suggestions : cachés par le moteur (insertCSS, rien n'est ajouté dans la page),
+      // car ses règles d'affichage arrivent elles aussi trop tard pour la 1re page
+      (world === "ISOLATED" ? ` else chrome.runtime.sendMessage({ what: "insertCSS", css: ${JSON.stringify(YT_CSS)} }).catch(() => {});` : "") +
+      ` } catch {} })();\n`);
+    mm.content_scripts.push({ matches: YT, js: [`${dir}/scriptlet-begin.js`, guard, ...files, `${dir}/scriptlet-end.js`],
+      run_at: "document_start", all_frames: true, world });
+  }
   fs.writeFileSync(mf, JSON.stringify(mm, null, 2) + "\n");
 }
 
-// Protection YouTube Halo (boucliers\halo-youtube.js) : ajoutée aux scripts que le moteur
-// enregistre lui-même, pour suivre le mode choisi (Normal/Strict) et l'autorisation par site.
+// YouTube est servi par le manifeste (ci-dessus) : le moteur ne doit pas y charger ses scripts une
+// deuxième fois. halo-yt-mode-*.js retient dans la page si le Bouclier est coupé sur YouTube.
 if (popupDir) {
+  fs.writeFileSync(path.join(dst, "halo-yt-mode-off.js"), `try { localStorage.setItem("${YT_OFF}", "1"); } catch {}\n`);
+  fs.writeFileSync(path.join(dst, "halo-yt-mode-on.js"), `try { localStorage.removeItem("${YT_OFF}"); } catch {}\n`);
   const sf = path.join(dst, "js", "scripting-manager.js");
   let t = fs.readFileSync(sf, "utf8");
   const imp = "import { getFilteringModeDetails } from './mode-manager.js';";
-  const call = "        registerToolbarIconToggler(context),\n    ]);";
-  if (!t.includes(imp) || !t.includes(call)) throw new Error("scripting-manager.js : points d'ancrage introuvables");
+  const after = "        registerToolbarIconToggler(context),\n    ]);";
+  if (!t.includes(imp) || !t.includes(after)) throw new Error("scripting-manager.js : points d'ancrage introuvables");
   t = t.replace(imp, "import { getFilteringModeDetails, getFilteringMode } from './mode-manager.js';");
-  t = t.replace(call, "        registerToolbarIconToggler(context),\n        registerHaloYouTube(context), // HALO\n    ]);");
+  t = t.replace(after, after + "\n    await registerHaloYouTube(context); // HALO");
   t += `
 /******************************************************************************/
 
-// HALO : protection YouTube, active en mode Normal (optimal) ou Strict (complete)
+// HALO : YouTube (voir make-boucliers.mjs)
 async function registerHaloYouTube(context) {
-    const level = await getFilteringMode('www.youtube.com');
-    if ( level < 2 ) { return; }
-    context.toAdd.push({
-        id: 'halo-youtube',
-        js: [ '/halo-youtube.js' ],
-        matches: [
-            'https://www.youtube.com/*',
-            'https://m.youtube.com/*',
-            'https://music.youtube.com/*',
-            'https://www.youtube-nocookie.com/*',
-        ],
-        allFrames: true,
-        runAt: 'document_start',
-        world: 'MAIN',
-    });
+    const matches = ${JSON.stringify(YT)};
+    for ( const script of context.toAdd ) {
+        if ( /^scriptlets-(isolated|main)$/.test(script.id) === false ) { continue; }
+        script.excludeMatches = [ ...(script.excludeMatches || []), ...matches ];
+    }
+    const actif = await getFilteringMode('www.youtube.com') >= 2;
+    const file = actif ? 'halo-yt-mode-on.js' : 'halo-yt-mode-off.js';
+    context.toAdd.push({ id: 'halo-yt-mode', js: [ '/' + file ], matches, runAt: 'document_start' });
+    // onglets YouTube déjà ouverts : prêts pour le rechargement qui suit le changement de mode
+    const tabs = await browser.tabs.query({ url: matches }).catch(( ) => []);
+    await Promise.all(tabs.map(tab => browser.scripting.executeScript({
+        target: { tabId: tab.id }, files: [ file ],
+    }).catch(( ) => { })));
 }
 `;
   fs.writeFileSync(sf, t);
-  // profils existants : si la protection YouTube n'est pas encore enregistrée, on réenregistre tout
+  // profils existants : si ce réglage n'est pas encore enregistré, on réenregistre tout
   const bg = path.join(dst, "js", "background.js");
   let b = fs.readFileSync(bg, "utf8");
   const oldStart = "    const scripts = await getRegisteredContentScripts();\n    if ( scripts.length === 0 ) {";
   if (!b.includes(oldStart)) throw new Error("background.js : start() introuvable");
-  b = b.replace(oldStart, "    const scripts = await getRegisteredContentScripts();\n    if ( scripts.length === 0 || scripts.includes('halo-youtube') === false ) { // HALO");
+  b = b.replace(oldStart, "    const scripts = await getRegisteredContentScripts();\n    if ( scripts.length === 0 || scripts.includes('halo-yt-mode') === false ) { // HALO");
   fs.writeFileSync(bg, b);
 }
 

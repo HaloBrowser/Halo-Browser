@@ -98,7 +98,7 @@ if ($gh -and -not $Simulation) {
   git -C $dossier config user.email 'simulation@invalid'
 }
 git -C $dossier add -A
-git -C $dossier -c core.safecrlf=false commit -q -m "Halo $Version"
+git -C $dossier -c core.safecrlf=false commit -q -m "Halo $Version" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 if ($LASTEXITCODE) { Write-Host "Rien de nouveau dans le code source." -ForegroundColor Yellow }
 git -C $dossier --no-pager show --stat --format='%s' HEAD | Select-Object -Last 1
 

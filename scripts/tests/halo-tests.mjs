@@ -68,9 +68,9 @@ await run("Pages des Paramètres", async () => {
 // ---------- 2. YouTube : pas de pub, la vidéo se lit ----------
 const YT_STATE = `(() => { const p = document.querySelector('#movie_player'); let r = null; try { r = p && p.getPlayerResponse ? p.getPlayerResponse() : null; } catch (e) {}
   const v = document.querySelector('video.html5-main-video');
-  return { url: location.pathname + location.search, ad: !!p && p.classList.contains('ad-showing'), adPl: (r ? (r.adPlacements || []).length + (r.playerAds || []).length : 0) +
-      (window.ytInitialPlayerResponse ? (window.ytInitialPlayerResponse.adPlacements || []).length + (window.ytInitialPlayerResponse.playerAds || []).length : 0),
-    t: v ? v.currentTime : 0, paused: v ? v.paused : null, halo: !!window.__haloYouTube,
+  return { url: location.pathname + location.search, ad: !!p && p.classList.contains('ad-showing'), adPl: (r ? (r.adPlacements || []).length + (r.adSlots || []).length : 0) +
+      (window.ytInitialPlayerResponse ? (window.ytInitialPlayerResponse.adPlacements || []).length + (window.ytInitialPlayerResponse.adSlots || []).length + [...document.querySelectorAll('#player-ads, ytd-ad-slot-renderer, ytd-companion-slot-renderer')].filter(e => e.getBoundingClientRect().height > 5).length : 0),
+    t: v ? v.currentTime : 0, paused: v ? v.paused : null, halo: !!(Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse') || {}).get,
     enforce: !!document.querySelector('ytd-enforcement-message-view-model') }; })()`;
 async function refuseConsent(p) {
   for (let i = 0; i < 3; i++) {
@@ -112,6 +112,34 @@ await run("YouTube", async () => {
   }
   result("YouTube : 5 vidéos enchaînées", bad.length === 0, bad.join(" ; ") || "aucune pub, lecture OK");
   await p.close();
+});
+
+// ---------- Faux emplacements de pub : YouTube en pose pour repérer les bloqueurs ; ils doivent rester visibles, comme dans Brave ----------
+await run("YouTube : faux emplacements visibles", async () => {
+  const p = await open();
+  await p.go("https://www.youtube.com/watch?v=kJQP7kiw5Fk", 7000);
+  const caches = await p.ev(`(async () => {
+    const box = document.body.appendChild(document.createElement("div"));
+    const els = ["ytd-ad-slot-renderer", "ytd-in-feed-ad-layout-renderer", "ytd-companion-slot-renderer", "ytd-merch-shelf-renderer", "ytd-banner-promo-renderer",
+      "ytd-promoted-sparkles-web-renderer", "ytd-player-legacy-desktop-watch-ads-renderer", "#player-ads", ".video-ads"].map(q => {
+      const e = document.createElement(/^[#.]/.test(q) ? "div" : q); if (q[0] === "#") e.id = q.slice(1); if (q[0] === ".") e.className = q.slice(1);
+      e.textContent = "x"; box.appendChild(e); return [q, e]; });
+    await new Promise(r => setTimeout(r, 2000));
+    const n = els.filter(([, e]) => getComputedStyle(e).display === "none").map(x => x[0]).join(", "); box.remove(); return n; })()`);
+  result("YouTube : faux emplacements visibles", caches === "", caches ? "cachés : " + caches : "aucun caché");
+  await p.close();
+});
+
+// ---------- Bouclier coupé puis remis sur YouTube : uBlock doit vraiment s'arrêter, puis revenir ----------
+await run("YouTube : Bouclier coupé / remis", async () => {
+  const VID = "https://www.youtube.com/watch?v=kJQP7kiw5Fk";
+  const p = await open(), pop = await open();
+  await pop.go("chrome-extension://imieocpgjlpfkejjgiopifjhndgfnhbd/halo-popup.html", 1500);
+  await p.go(VID, 3000);
+  const mode = async l => { await pop.ev(`chrome.runtime.sendMessage({ what: "setFilteringMode", hostname: "www.youtube.com", level: ${l} })`); await sleep(1000); await p.go(VID, 6000); return (await p.ev(YT_STATE)).halo; };
+  const coupe = await mode(0), remis = await mode(2);
+  result("YouTube : Bouclier coupé / remis", !coupe && remis, `uBlock présent : coupé=${coupe} remis=${remis}`);
+  await p.close(); await pop.close();
 });
 
 // ---------- 3. Tests ajoutés par les nouvelles fonctions ----------

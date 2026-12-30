@@ -147,6 +147,17 @@ $ErrorActionPreference = 'Continue'
 $ErrorActionPreference = 'Stop'
 Stop-TestHalo
 
+# ---------- navigation privée : le Bouclier doit y marcher aussi (coupé par erreur de 1.0.0 à 1.0.12) ----------
+Start-Process $Exe -ArgumentList '--incognito', "--user-data-dir=$Profil", "--remote-debugging-port=$Port", '--no-first-run', '--mute-audio',
+  '--window-position=-3000,0', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', 'https://www.youtube.com/watch?v=kJQP7kiw5Fk'
+$ErrorActionPreference = 'Continue'
+& $node "$PSScriptRoot\tests\yt-demarrage.mjs" $Port "YouTube en navigation privée" 2>&1 | ForEach-Object {
+  $l = "$_"
+  if ($l -like 'RESULTAT|*') { $p = $l.Split('|', 4); Add-Resultat $p[1] ($p[2] -ne 'ECHEC') $p[3] ($p[2] -eq 'INFO') }
+}
+$ErrorActionPreference = 'Stop'
+Stop-TestHalo
+
 # ---------- Halo en anglais et en français (langue forcée, comme un Windows anglais / français) ----------
 foreach ($lang in 'en', 'fr') {
   $l = if ($lang -eq 'en') { 'en-US' } else { 'fr' }
